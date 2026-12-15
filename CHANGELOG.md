@@ -155,6 +155,14 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ### Fixed
 
+- **The Docker endpoint is resolved the way the `docker` CLI resolves it**:
+  `DOCKER_HOST`, then the active Docker context, then the platform default.
+  `DockerRuntime`, `SessionManager` and the API server always used the platform
+  default socket, so on a machine whose daemon listens elsewhere (Colima,
+  rootless Docker, a remote host) every Docker session failed with "Docker is
+  not available" although `docker` itself worked.
+- `scripts/build-runtime-images.sh` stopped at the first image with
+  `docker: command not found`, because a loop variable overwrote `PATH`.
 - **`write_file` on the Docker runtime reported success without writing the
   file.** It piped the content into `tee` and returned as soon as the bytes were
   sent, without closing the process's input, waiting for it to finish, or

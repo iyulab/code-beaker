@@ -26,13 +26,9 @@ public sealed class SessionManager : ISessionManager, IDisposable
     {
         _sessionStore = sessionStore ?? throw new ArgumentNullException(nameof(sessionStore));
 
-        var dockerHost = OperatingSystem.IsWindows()
-            ? "npipe://./pipe/docker_engine"
-            : "unix:///var/run/docker.sock";
-
-        _docker = new DockerClientBuilder()
-            .WithEndpoint(new Uri(dockerHost))
-            .Build();
+        // No endpoint is set on purpose: the builder then resolves one the way the docker CLI does
+        // (DOCKER_HOST, the active context, the platform default).
+        _docker = new DockerClientBuilder().Build();
         _commandExecutor = new CommandExecutor(_docker);
         _runtimeSelector = new RuntimeSelector(runtimes);
     }

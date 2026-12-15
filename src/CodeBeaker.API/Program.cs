@@ -55,13 +55,9 @@ try
     // Docker Client 등록 (Phase 6.3 - Docker 관련 서비스 공유)
     builder.Services.AddSingleton<Docker.DotNet.DockerClient>(sp =>
     {
-        var dockerHost = OperatingSystem.IsWindows()
-            ? "npipe://./pipe/docker_engine"
-            : "unix:///var/run/docker.sock";
-
-        return new Docker.DotNet.DockerClientBuilder()
-            .WithEndpoint(new Uri(dockerHost))
-            .Build();
+        // No endpoint is set on purpose: the builder then resolves one the way the docker CLI does
+        // (DOCKER_HOST, the active context, the platform default).
+        return new Docker.DotNet.DockerClientBuilder().Build();
     });
 
     // Multi-Runtime 등록
