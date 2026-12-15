@@ -172,7 +172,8 @@ public sealed class DockerCleanupService : BackgroundService
     {
         age = default;
 
-        if (!container.Labels.TryGetValue("codebeaker.created", out var createdLabel) ||
+        if (container.Labels is null ||
+            !container.Labels.TryGetValue("codebeaker.created", out var createdLabel) ||
             string.IsNullOrEmpty(createdLabel))
         {
             return false;

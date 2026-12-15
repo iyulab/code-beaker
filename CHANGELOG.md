@@ -12,9 +12,9 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ### Changed
 
-- **Dependencies moved to their current releases**: `StackExchange.Redis` 3.3.1
-  and `Microsoft.Extensions.Hosting.Abstractions` 10.0.12 (both reach a consumer
-  of `CodeBeaker.Core` transitively).
+- **Dependencies moved to their current releases**: `StackExchange.Redis` 3.5.0,
+  `Docker.DotNet.Enhanced` 4.6.0 and `Microsoft.Extensions.Hosting.Abstractions`
+  10.0.16 (all reach a consumer transitively).
 - **All packages now target `net10.0`** (previously `net8.0`). .NET 8 leaves
   support in November 2026, and the framework-following dependencies
   (`Microsoft.Extensions.Hosting.Abstractions`, `Serilog.AspNetCore`) move to

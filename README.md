@@ -42,7 +42,7 @@ CodeBeaker는 다중 런타임을 지원하는 코드 실행 플랫폼입니다.
 
 ### 요구사항
 
-- .NET 10.0 SDK
+- .NET 11 SDK and the .NET 10 runtime
 - Docker Desktop (선택사항, Docker 런타임 사용 시)
 - Node.js 18+ (선택사항, Node.js 런타임 사용 시)
 - Python 3.9+ (선택사항, Python 런타임 사용 시)

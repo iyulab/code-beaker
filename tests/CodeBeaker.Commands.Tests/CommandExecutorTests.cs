@@ -128,7 +128,7 @@ f|9012|1698508800|./subdir/file3.txt";
         await _executor.ExecuteAsync(command, _testContainerId);
 
         // Assert
-        var cmd = _execParams.Should().ContainSingle().Subject.Cmd;
+        var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
         cmd[0].Should().Be("find");
         cmd.Should().NotContain("sh");
         cmd.Should().NotContain("-c");
@@ -146,7 +146,7 @@ f|9012|1698508800|./subdir/file3.txt";
         await _executor.ExecuteAsync(command, _testContainerId);
 
         // Assert — the value survives intact as a single argv element and is spliced nowhere else
-        var cmd = _execParams.Should().ContainSingle().Subject.Cmd;
+        var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
         cmd.Should().Contain(hostilePath);
         cmd.Count(a => a.Contains("touch /tmp/pwned")).Should().Be(1);
     }
@@ -163,7 +163,7 @@ f|9012|1698508800|./subdir/file3.txt";
         await _executor.ExecuteAsync(command, _testContainerId);
 
         // Assert
-        var cmd = _execParams.Should().ContainSingle().Subject.Cmd;
+        var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
         var nameIndex = cmd.IndexOf("-name");
         nameIndex.Should().BeGreaterThan(-1);
         cmd[nameIndex + 1].Should().Be(hostilePattern);
@@ -187,7 +187,7 @@ f|9012|1698508800|./subdir/file3.txt";
         await _executor.ExecuteAsync(command, _testContainerId);
 
         // Assert
-        var cmd = _execParams.Should().ContainSingle().Subject.Cmd;
+        var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
         cmd.Should().Equal(
             "find", "/workspace",
             "-maxdepth", "3",
@@ -207,7 +207,7 @@ f|9012|1698508800|./subdir/file3.txt";
         await _executor.ExecuteAsync(command, _testContainerId);
 
         // Assert
-        var cmd = _execParams.Should().ContainSingle().Subject.Cmd;
+        var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
         cmd.Should().Equal("find", ".", "-maxdepth", "1", "-printf", @"%y|%s|%T@|%p\n");
     }
 
@@ -525,7 +525,7 @@ f|9012|1698508800|./subdir/file3.txt";
         _dockerMock.Verify(
             x => x.Exec.CreateContainerExecAsync(
                 It.IsAny<string>(),
-                It.Is<ContainerExecCreateParameters>(p => p.Cmd.Contains("tee")),
+                It.Is<ContainerExecCreateParameters>(p => p.Cmd!.Contains("tee")),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -643,7 +643,7 @@ f|9012|1698508800|./subdir/file3.txt";
         _dockerMock.Setup(x => x.Exec.CreateContainerExecAsync(
                 _testContainerId,
                 It.Is<ContainerExecCreateParameters>(p =>
-                    p.Cmd.Contains("cat") && p.Cmd.Contains(path)),
+                    p.Cmd!.Contains("cat") && p.Cmd!.Contains(path)),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(execResponseMock);
 
@@ -668,7 +668,7 @@ f|9012|1698508800|./subdir/file3.txt";
         _dockerMock.Setup(x => x.Exec.CreateContainerExecAsync(
                 _testContainerId,
                 It.Is<ContainerExecCreateParameters>(p =>
-                    p.Cmd.Contains("dd") && p.Cmd.Contains($"of={path}")),
+                    p.Cmd!.Contains("dd") && p.Cmd!.Contains($"of={path}")),
                 It.IsAny<CancellationToken>()))
             .ReturnsAsync(execResponseMock);
 
