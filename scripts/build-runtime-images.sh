@@ -30,10 +30,10 @@ echo "🐳 CodeBeaker Runtime Images Builder"
 echo ""
 
 declare -a images=(
-    "Python 3.12|codebeaker-python:latest|docker/runtimes/python"
-    "Node.js 20|codebeaker-nodejs:latest|docker/runtimes/nodejs"
-    "Go 1.21|codebeaker-golang:latest|docker/runtimes/golang"
-    ".NET 8|codebeaker-dotnet:latest|docker/runtimes/csharp"
+    "Python|codebeaker-python:latest|docker/runtimes/python"
+    "Node.js|codebeaker-nodejs:latest|docker/runtimes/nodejs"
+    "Go|codebeaker-golang:latest|docker/runtimes/golang"
+    ".NET|codebeaker-dotnet:latest|docker/runtimes/csharp"
 )
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,7 +41,7 @@ ROOT_DIR="$(dirname "$SCRIPT_DIR")"
 cd "$ROOT_DIR"
 
 for img in "${images[@]}"; do
-    IFS='|' read -r NAME TAG PATH <<< "$img"
+    IFS='|' read -r NAME TAG CONTEXT <<< "$img"
 
     echo "📦 Building $NAME..."
 
@@ -52,7 +52,7 @@ for img in "${images[@]}"; do
     if [ "$QUIET" = true ]; then
         BUILD_ARGS="$BUILD_ARGS -q"
     fi
-    BUILD_ARGS="$BUILD_ARGS $PATH"
+    BUILD_ARGS="$BUILD_ARGS $CONTEXT"
 
     if ! docker $BUILD_ARGS; then
         echo "❌ Failed to build $NAME"
@@ -67,6 +67,6 @@ echo "🎉 All runtime images built successfully!"
 echo ""
 echo "📋 Built images:"
 for img in "${images[@]}"; do
-    IFS='|' read -r NAME TAG PATH <<< "$img"
+    IFS='|' read -r NAME TAG CONTEXT <<< "$img"
     echo "   - $TAG"
 done

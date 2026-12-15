@@ -12,10 +12,10 @@ Write-Host "🐳 CodeBeaker Runtime Images Builder" -ForegroundColor Cyan
 Write-Host ""
 
 $images = @(
-    @{Name="Python 3.12"; Tag="codebeaker-python:latest"; Path="docker/runtimes/python"},
-    @{Name="Node.js 20"; Tag="codebeaker-nodejs:latest"; Path="docker/runtimes/nodejs"},
-    @{Name="Go 1.21"; Tag="codebeaker-golang:latest"; Path="docker/runtimes/golang"},
-    @{Name=".NET 8"; Tag="codebeaker-dotnet:latest"; Path="docker/runtimes/csharp"}
+    @{Name="Python"; Tag="codebeaker-python:latest"; Path="docker/runtimes/python"},
+    @{Name="Node.js"; Tag="codebeaker-nodejs:latest"; Path="docker/runtimes/nodejs"},
+    @{Name="Go"; Tag="codebeaker-golang:latest"; Path="docker/runtimes/golang"},
+    @{Name=".NET"; Tag="codebeaker-dotnet:latest"; Path="docker/runtimes/csharp"}
 )
 
 $rootDir = Split-Path -Parent $PSScriptRoot
