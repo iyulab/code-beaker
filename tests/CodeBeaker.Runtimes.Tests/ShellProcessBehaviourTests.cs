@@ -74,9 +74,9 @@ public sealed class ShellProcessBehaviourTests
             Assert.True(result.Success, result.Error);
             var lines = Assert.IsType<ShellCommandOutput>(result.Result).Stdout
                 .Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-            Assert.Equal(
-                [Path.GetFullPath(directory).TrimEnd(Path.DirectorySeparatorChar), "probe-value"],
-                [Path.GetFullPath(lines[0]).TrimEnd(Path.DirectorySeparatorChar), lines[1]]);
+            // Compared by the unique directory name: the shell reports the resolved path, and the
+            // temp directory itself sits behind a symbolic link on macOS (/var -> /private/var).
+            Assert.Equal([Path.GetFileName(directory), "probe-value"], [Path.GetFileName(lines[0]), lines[1]]);
         }
         finally
         {
