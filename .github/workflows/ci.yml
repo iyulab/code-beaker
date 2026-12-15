@@ -402,17 +402,15 @@ jobs:
           ghcr.io/${{ github.repository_owner }}/codebeaker-${{ matrix.name }}:latest
           ghcr.io/${{ github.repository_owner }}/codebeaker-${{ matrix.name }}:${{ github.ref_name }}
 
-  # Job 7: nuget.org 발행 (태그 푸시 시) — 인증은 nuget.org Trusted Publishing(GitHub OIDC → 1시간짜리 임시 API 키).
-  # 장기 API 키 시크릿을 두지 않는다. 1회 선행 조건(사람): nuget.org에 정책 등록(Repository Owner/Repository/Workflow File
-  # = 이 리포/ci.yml) + 리포 시크릿 NUGET_USER(nuget.org 프로필명). 절차 전체는 docs/RELEASING.md.
+  # Job 7: nuget.org 발행용 팩 (태그 푸시 시). 이 리포는 nuget.org 자격증명을 갖지 않는다 — 여기서 만든 artifact를
+  # 다음 잡이 조직의 중앙 발행 워크플로(iyulab/nuget-publish)에 넘긴다. 절차 전체는 docs/RELEASING.md.
   # 버전의 단일 출처는 Directory.Build.props의 <Version>이다 — 태그는 트리거일 뿐이며 불일치하면 발행 전에 실패한다.
-  publish-nuget:
-    name: Publish NuGet Packages
+  pack-nuget:
+    name: Pack NuGet Packages
     runs-on: ubuntu-latest
     needs: [build-and-test, integration-tests, code-quality, security-scan]
     if: startsWith(github.ref, 'refs/tags/v')
     permissions:
-      id-token: write   # GitHub OIDC 토큰 발급 — NuGet/login이 임시 API 키로 교환한다
       contents: read
     env:
       PACKABLE_PROJECTS: >-
@@ -450,15 +448,21 @@ jobs:
         done
         ls -l ./artifacts/nuget
 
-    # 임시 키는 1시간 유효 — push 직전에 받는다.
-    - name: NuGet login (OIDC -> short-lived API key)
-      id: nuget-login
-      uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+    # 중앙 워크플로는 .nupkg·.snupkg 말고 다른 파일이 있으면 거절한다.
+    - name: Upload the packages
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
       with:
-        user: ${{ secrets.NUGET_USER }}
+        name: nuget-packages
+        path: |
+          artifacts/nuget/*.nupkg
+          artifacts/nuget/*.snupkg
+        if-no-files-found: error
+        retention-days: 1
 
-    - name: Push packages to nuget.org
-      env:
-        NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
-      run: |
-        dotnet nuget push "./artifacts/nuget/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
+  # Job 8: 중앙 발행 워크플로에 push를 요청하고 결과를 기다린다. 이미 있는 버전은 건너뛴다.
+  publish-nuget:
+    name: Publish NuGet Packages
+    needs: pack-nuget
+    uses: iyulab/nuget-publish/.github/workflows/request.yml@034089198ba7e678c9023d7e2f7c68658b0e15f7 # main
+    permissions: {}
+    secrets: inherit

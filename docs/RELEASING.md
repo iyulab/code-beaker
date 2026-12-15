@@ -27,32 +27,25 @@ API 서버(GitHub Release의 tarball + GHCR 런타임 이미지)를 함께 릴�
 4. **CI가 하는 것** (전부 태그 push에서만 실행된다)
    - `prepare-release` — API 서버 tarball을 GitHub Release에 첨부(릴리스 노트 자동 생성)
    - `publish-runtime-images` — 런타임 이미지 4종을 GHCR에 `:latest`와 `:vX.Y.Z`로 push
-   - `publish-nuget` — 패키지 3종을 pack 해 nuget.org에 push. 같은 버전이 이미 있으면 건너뛴다(`--skip-duplicate`)라
-     실패한 실행을 다시 돌려도 안전하다.
+   - `pack-nuget` → `publish-nuget` — 패키지 3종을 pack 해 artifact로 올리고, 중앙 발행 워크플로
+     [`iyulab/nuget-publish`](https://github.com/iyulab/nuget-publish)에 nuget.org push를 요청한 뒤 결과를 기다린다.
+     같은 버전이 이미 있으면 건너뛰므로 실패한 실행을 다시 돌려도 안전하다.
 5. **확인** — nuget.org에서 세 패키지의 새 버전이 보이는지, GitHub Release와 GHCR 태그가 생겼는지 본다.
 
 태그와 `<Version>`이 어긋나 발행 잡이 실패했다면: 태그를 지우고(`git push --delete origin vX.Y.Z`, `git tag -d vX.Y.Z`),
 `Directory.Build.props`를 고쳐 커밋한 뒤 같은 태그를 다시 민다. 단, `prepare-release`·`publish-runtime-images`는 발행 잡과 독립이라
 이미 게시됐을 수 있다 — 그 경우 GitHub Release는 삭제하고 다시 만든다.
 
-## 1회 설정 — nuget.org Trusted Publishing
+## 1회 설정 — 중앙 발행 허용 목록
 
-발행 잡은 장기 API 키를 쓰지 않는다. GitHub Actions의 OIDC 토큰을 nuget.org가 1시간짜리 임시 API 키로 바꿔 준다
-([Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing), [NuGet/login](https://github.com/NuGet/login)).
-처음 한 번만 다음을 해 둔다.
+이 리포에는 nuget.org 자격증명이 없다. nuget.org의 [Trusted Publishing](https://learn.microsoft.com/nuget/nuget-org/trusted-publishing)
+정책은 중앙 발행 리포에만 있고, 그 리포가 허용 목록에 있는 리포의 패키지만 push 한다. 첫 발행 전에 한 번, 중앙 발행 리포의
+README 「Adding a package repository」에 따라 다음이 등록돼 있어야 한다.
 
-1. nuget.org에 로그인 → 사용자 메뉴 → **Trusted Publishing** → 정책 추가:
-   - Repository Owner: `iyulab`
-   - Repository: `code-beaker`
-   - Workflow File: `ci.yml` (파일명만, 경로 없이)
-   - Environment: 비움 (워크플로가 GitHub 환경을 쓰지 않는다)
-   - 정책 소유자: 패키지를 소유한 계정/조직과 같아야 한다. 이미 발행된 패키지에 새 버전을 올리는 것이므로
-     정책 범위에 "기존 패키지의 새 버전 발행"이 포함돼야 한다.
-2. 리포 **Settings → Secrets and variables → Actions**에 `NUGET_USER` 시크릿을 만든다. 값은 nuget.org **프로필명**이다
-   (이메일 아님). 정책 소유자와 이 값은 기존 `CodeBeaker.*` 패키지를 소유한 계정(또는 그 조직)이어야 한다 — 다른 계정의
-   정책으로는 기존 패키지에 새 버전을 올릴 수 없다.
-3. 정책은 첫 발행이 성공할 때까지 "임시 활성(7일)"일 수 있다. 7일 안에 발행이 없으면 비활성이 되니 등록 직후
-   릴리스를 한 번 하거나, 필요할 때 nuget.org에서 7일 창을 다시 연다.
+- 허용 목록(`PUBLISHERS`): 리포 `iyulab/code-beaker` · 워크플로 `ci.yml` · 패키지 `CodeBeaker.Core`·`CodeBeaker.Commands`·`CodeBeaker.Runtimes`
+- 릴리스 봇 GitHub App의 설치 범위와, 조직 시크릿·변수의 선택 리포
+
+허용 목록은 워크플로 파일 이름을 담고 있으므로 `ci.yml`의 이름을 바꾸려면 허용 목록을 먼저 고친다.
 
 ## 로컬에서 발행본을 미리 확인하기
 
