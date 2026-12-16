@@ -1,5 +1,5 @@
 # C# 런타임 Docker 이미지
-FROM mcr.microsoft.com/dotnet/sdk:10.0
+FROM mcr.microsoft.com/dotnet/sdk:11.0
 
 # 이 이미지에는 10.0 런타임 하나만 들어 있다. 사용자 코드가 그보다 낮은 세대를
 # 타깃하면(net8.0 등) 호스트가 요청한 런타임을 못 찾고 실패하므로, 상위 메이저로
