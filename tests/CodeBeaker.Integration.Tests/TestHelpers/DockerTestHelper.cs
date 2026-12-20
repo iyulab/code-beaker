@@ -1,4 +1,6 @@
 using System.Collections.Concurrent;
+using CodeBeaker.Runtimes;
+using CodeBeaker.Runtimes.Docker;
 using Docker.DotNet;
 using Docker.DotNet.Models;
 
@@ -16,6 +18,15 @@ public static class DockerTestHelper
     // test skipped for the rest of the process" — a silently green run that verified
     // nothing. The dictionary is concurrent because xUnit runs test classes in parallel.
     private static readonly ConcurrentDictionary<string, bool> _imageCache = new();
+
+    /// <summary>
+    /// The images built from this working tree (scripts/build-runtime-images). Published images would
+    /// test the last release's Dockerfiles instead of the ones being changed.
+    /// </summary>
+    public static DockerRuntimeOptions LocalImages => new() { ImageRegistry = "", ImageTag = "latest" };
+
+    /// <summary>A Docker runtime on <see cref="LocalImages"/>.</summary>
+    public static DockerRuntime CreateRuntime() => new(LocalImages);
 
     /// <summary>
     /// Docker 이미지가 존재하는지 확인
@@ -55,15 +66,7 @@ public static class DockerTestHelper
     /// </summary>
     public static async Task<bool> AllImagesExistAsync()
     {
-        var requiredImages = new[]
-        {
-            "codebeaker-python:latest",
-            "codebeaker-nodejs:latest",
-            "codebeaker-golang:latest",
-            "codebeaker-dotnet:latest"
-        };
-
-        foreach (var image in requiredImages)
+        foreach (var image in LanguageCatalog.All.Select(LocalImages.ImageFor))
         {
             if (!await ImageExistsAsync(image))
                 return false;

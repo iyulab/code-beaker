@@ -15,9 +15,13 @@ public sealed class DockerRuntime : IExecutionRuntime, IReconnectableRuntime
 {
     private readonly DockerClient _docker;
     private readonly CommandExecutor _commandExecutor;
+    private readonly DockerRuntimeOptions _options;
 
-    public DockerRuntime()
+    /// <param name="options">어떤 이미지로 세션을 여는지. 없으면 이 패키지 판과 함께 발행된 이미지.</param>
+    public DockerRuntime(DockerRuntimeOptions? options = null)
     {
+        _options = options ?? new DockerRuntimeOptions();
+
         // No endpoint is set on purpose: the builder then resolves one the way the docker CLI does
         // (DOCKER_HOST, the active context, the platform default).
         _docker = new DockerClientBuilder().Build();
@@ -56,7 +60,7 @@ public sealed class DockerRuntime : IExecutionRuntime, IReconnectableRuntime
             throw new InvalidOperationException("Docker is not available");
         }
 
-        var environment = new DockerEnvironment(_docker, _commandExecutor, config);
+        var environment = new DockerEnvironment(_docker, _commandExecutor, config, _options);
         await environment.InitializeAsync(cancellationToken);
         return environment;
     }
@@ -105,7 +109,7 @@ public sealed class DockerRuntime : IExecutionRuntime, IReconnectableRuntime
             }
 
             // 기존 컨테이너에 재연결
-            var environment = new DockerEnvironment(_docker, _commandExecutor, config, environmentId);
+            var environment = new DockerEnvironment(_docker, _commandExecutor, config, _options, environmentId);
 
             return environment;
         }
@@ -153,17 +157,20 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
     private readonly DockerClient _docker;
     private readonly CommandExecutor _commandExecutor;
     private readonly RuntimeConfig _config;
+    private readonly DockerRuntimeOptions _options;
     private string _containerId = string.Empty;
 
     public DockerEnvironment(
         DockerClient docker,
         CommandExecutor commandExecutor,
         RuntimeConfig config,
+        DockerRuntimeOptions options,
         string? existingContainerId = null)
     {
         _docker = docker;
         _commandExecutor = commandExecutor;
         _config = config;
+        _options = options;
 
         // Phase 6.3: 기존 컨테이너 ID가 제공되면 재연결 모드
         if (!string.IsNullOrEmpty(existingContainerId))
@@ -191,7 +198,7 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
         try
         {
             // Docker 이미지 결정
-            var dockerImage = GetDefaultImage(_config.Environment);
+            var dockerImage = SelectImage(_config, _options);
             await EnsureImageAsync(dockerImage, cancellationToken);
 
             // 컨테이너 생성 (장기 실행)
@@ -595,51 +602,95 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
     }
 
     /// <summary>
-    /// 레지스트리 호스트(+선택적 경로), 예: <c>ghcr.io/your-org</c>. 설정하면 런타임 이미지를
-    /// 로컬 Docker 데몬에 미리 존재해야 하는 대신 이 레지스트리에서 pull한다. 미설정 시(기본값)
-    /// 기존 로컬 빌드 워크플로 그대로 동작한다.
+    /// 세션이 이미지를 지정했으면 그것을, 아니면 언어의 기본 이미지를 고른다. 허용되지 않은 지정은
+    /// 거절한다 — 조용히 기본 이미지로 열면 호출자는 자기 이미지에서 돌고 있다고 믿게 된다.
     /// </summary>
-    private const string ImageRegistryEnvironmentVariable = "CODEBEAKER_IMAGE_REGISTRY";
-
-    private static string GetDefaultImage(string environment)
+    private static string SelectImage(RuntimeConfig config, DockerRuntimeOptions options)
     {
-        if (!LanguageCatalog.TryResolve(environment, out var language))
+        if (!string.IsNullOrWhiteSpace(config.Image))
         {
-            throw new NotSupportedException($"Environment not supported: {environment}");
+            return options.AllowSessionImage
+                ? config.Image
+                : throw new InvalidOperationException(
+                    $"The session asked for the image '{config.Image}', but this Docker runtime does not let a session "
+                    + $"choose its image ({nameof(DockerRuntimeOptions)}.{nameof(DockerRuntimeOptions.AllowSessionImage)} is off).");
         }
 
-        var image = language.DockerImage;
+        if (!LanguageCatalog.TryResolve(config.Environment, out var language))
+        {
+            throw new NotSupportedException($"Environment not supported: {config.Environment}");
+        }
 
-        var registry = Environment.GetEnvironmentVariable(ImageRegistryEnvironmentVariable);
-        return string.IsNullOrWhiteSpace(registry) ? image : $"{registry.TrimEnd('/')}/{image}";
+        return options.ImageFor(language);
     }
 
     /// <summary>
     /// 데몬에 <paramref name="image"/>가 없으면 pull한다 — <c>docker run</c>이 하는 것과
     /// 같은 온디맨드 fetch이지만 Docker.DotNet의 <c>CreateContainerAsync</c>는 이걸 직접
-    /// 해주지 않는다. 이게 없으면 레지스트리 이미지(<see cref="ImageRegistryEnvironmentVariable"/>)를
-    /// 써도 세션 시작 전에 머신마다 수동 pull이 필요해진다.
+    /// 해주지 않는다.
     /// </summary>
     private async Task EnsureImageAsync(string image, CancellationToken cancellationToken)
+    {
+        if (await ImageExistsAsync(image, cancellationToken))
+        {
+            return;
+        }
+
+        // 태그는 마지막 '/' 뒤의 ':' 이다 — 그 앞의 ':' 는 레지스트리 포트다. digest 로 지정한
+        // 이미지는 이름에 그대로 두어야 데몬이 digest 로 받는다.
+        var separator = image.Contains('@') ? -1 : image.IndexOf(':', image.LastIndexOf('/') + 1);
+        var parameters = separator < 0
+            ? new ImagesCreateParameters { FromImage = image, Tag = image.Contains('@') ? null : "latest" }
+            : new ImagesCreateParameters { FromImage = image[..separator], Tag = image[(separator + 1)..] };
+
+        string? reason = null;
+        try
+        {
+            await _docker.Images.CreateImageAsync(
+                parameters,
+                authConfig: null,
+                progress: new PullErrors(message => reason = message),
+                cancellationToken);
+        }
+        catch (DockerApiException e)
+        {
+            reason = e.Message;
+        }
+
+        // 데몬은 200 으로 응답을 시작한 뒤 본문으로 실패를 알리기도 한다. 그래서 예외가 없었다는
+        // 것이 아니라 이미지가 실제로 있는지를 본다.
+        if (!await ImageExistsAsync(image, cancellationToken))
+        {
+            throw new InvalidOperationException(
+                $"The sandbox image '{image}' is not on the Docker host and could not be pulled"
+                + $"{(string.IsNullOrWhiteSpace(reason) ? "" : $": {reason.Trim().TrimEnd('.')}")}. To use images built on this host, set "
+                + $"{nameof(DockerRuntimeOptions)}.{nameof(DockerRuntimeOptions.ImageRegistry)} to an empty string and "
+                + $"{nameof(DockerRuntimeOptions.ImageTag)} to their tag.");
+        }
+    }
+
+    private async Task<bool> ImageExistsAsync(string image, CancellationToken cancellationToken)
     {
         try
         {
             await _docker.Images.InspectImageAsync(image, cancellationToken);
-            return;
+            return true;
         }
         catch (DockerImageNotFoundException)
         {
-            // 로컬에 캐시돼 있지 않음 — 아래에서 pull한다.
+            return false;
         }
+    }
 
-        var separator = image.LastIndexOf(':');
-        var fromImage = separator < 0 ? image : image[..separator];
-        var tag = separator < 0 ? "latest" : image[(separator + 1)..];
-
-        await _docker.Images.CreateImageAsync(
-            new ImagesCreateParameters { FromImage = fromImage, Tag = tag },
-            authConfig: null,
-            progress: new Progress<JSONMessage>(),
-            cancellationToken);
+    /// <summary>Synchronous on purpose: <see cref="Progress{T}"/> posts its callbacks, so an error could arrive after the pull returned.</summary>
+    private sealed class PullErrors(Action<string> report) : IProgress<JSONMessage>
+    {
+        public void Report(JSONMessage value)
+        {
+            if (value.Error?.Message is { Length: > 0 } message)
+            {
+                report(message);
+            }
+        }
     }
 }

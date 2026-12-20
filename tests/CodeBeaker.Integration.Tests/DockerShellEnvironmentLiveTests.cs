@@ -23,7 +23,7 @@ public sealed class DockerShellEnvironmentLiveTests
         var reason = await DockerTestHelper.GetSkipReasonAsync();
         Skip.If(reason is not null, reason);
 
-        var sessions = new SessionManager(new InMemorySessionStore(), new List<IExecutionRuntime> { new DockerRuntime() });
+        var sessions = new SessionManager(new InMemorySessionStore(), new List<IExecutionRuntime> { DockerTestHelper.CreateRuntime() });
         var session = await sessions.CreateSessionAsync(new SessionConfig
         {
             Language = "python",

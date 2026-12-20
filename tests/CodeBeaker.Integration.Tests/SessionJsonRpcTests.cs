@@ -29,7 +29,7 @@ public sealed class SessionJsonRpcTests : IDisposable
     public SessionJsonRpcTests()
     {
         // 실제 Docker Runtime과 Deno Runtime 사용
-        var dockerRuntime = new CodeBeaker.Runtimes.Docker.DockerRuntime();
+        var dockerRuntime = DockerTestHelper.CreateRuntime();
         var denoRuntime = new DenoRuntime();
 
         var runtimes = new List<IExecutionRuntime> { dockerRuntime, denoRuntime };
@@ -270,6 +270,23 @@ public sealed class SessionJsonRpcTests : IDisposable
         // Verify session is closed
         var session = await _sessionManager.GetSessionAsync(sessionId!);
         Assert.Null(session);
+    }
+
+    /// <summary>The image named in the request has to reach the runtime; it used to be dropped on the way and the session opened.</summary>
+    [SkippableFact]
+    public async Task SessionCreate_WithAnImageTheHostDoesNotAllow_ShouldReturnError()
+    {
+        await SkipIfDockerImagesUnavailableAsync();
+
+        var response = await _router.ProcessRequestAsync(new JsonRpcRequest
+        {
+            Id = 1,
+            Method = "session.create",
+            Params = new { language = "python", dockerImage = "codebeaker-nodejs:latest" }
+        }, CancellationToken.None);
+
+        Assert.NotNull(response!.Error);
+        Assert.Null(response.Result);
     }
 
     [Fact]

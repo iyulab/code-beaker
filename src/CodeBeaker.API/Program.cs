@@ -61,7 +61,10 @@ try
     });
 
     // Multi-Runtime 등록
-    builder.Services.AddSingleton<IExecutionRuntime>(sp => new DockerRuntime());
+    // 이미지는 구성의 `Docker` 절이 정한다. 없으면 이 판과 함께 발행된 이미지를 받아 쓴다.
+    var dockerOptions = builder.Configuration.GetSection("Docker").Get<DockerRuntimeOptions>() ?? new DockerRuntimeOptions();
+    builder.Services.AddSingleton(dockerOptions);
+    builder.Services.AddSingleton<IExecutionRuntime>(sp => new DockerRuntime(dockerOptions));
     builder.Services.AddSingleton<IExecutionRuntime>(sp => new DenoRuntime());
     builder.Services.AddSingleton<IExecutionRuntime>(sp => new BunRuntime());
     builder.Services.AddSingleton<IExecutionRuntime>(sp => new CodeBeaker.Runtimes.Node.NodeRuntime()); // Phase 9.1
@@ -132,7 +135,7 @@ try
         var handlers = new CodeBeaker.JsonRpc.Interfaces.IJsonRpcHandler[]
         {
         new InitializeHandler(),
-        new LanguageListHandler(),
+        new LanguageListHandler(dockerOptions),
         // Session handlers
         new SessionCreateHandler(sessionManager),
         new SessionExecuteHandler(sessionManager),

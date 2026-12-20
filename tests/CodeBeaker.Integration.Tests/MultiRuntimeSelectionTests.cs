@@ -26,7 +26,7 @@ public sealed class MultiRuntimeSelectionTests : IDisposable
     public MultiRuntimeSelectionTests()
     {
         // 실제 Docker Runtime과 Deno Runtime 사용
-        var dockerRuntime = new CodeBeaker.Runtimes.Docker.DockerRuntime();
+        var dockerRuntime = DockerTestHelper.CreateRuntime();
         var denoRuntime = new DenoRuntime();
 
         var runtimes = new List<IExecutionRuntime> { dockerRuntime, denoRuntime };

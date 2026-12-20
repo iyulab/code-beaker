@@ -26,7 +26,7 @@ public sealed class LanguageInfo
     public List<string> Aliases { get; set; } = new();
 
     /// <summary>
-    /// Docker 이미지
+    /// 이 서버가 이 언어의 Docker 세션을 여는 이미지
     /// </summary>
     public string DockerImage { get; set; } = string.Empty;
 }

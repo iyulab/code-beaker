@@ -24,7 +24,7 @@ public sealed class DockerHostConfigLiveTests : IDisposable
     {
         var runtimes = new List<IExecutionRuntime>
         {
-            new CodeBeaker.Runtimes.Docker.DockerRuntime()
+            DockerTestHelper.CreateRuntime()
         };
         _sessionManager = new SessionManager(
             new CodeBeaker.Core.Storage.InMemorySessionStore(), runtimes);

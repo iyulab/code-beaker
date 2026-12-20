@@ -23,7 +23,7 @@ public class SimplePerformanceTest
 
         var runtimes = new List<(string Name, IExecutionRuntime Runtime)>
         {
-            ("Docker", new DockerRuntime()),
+            ("Docker", new DockerRuntime(BenchmarkImages.Local)),
             ("Deno", new DenoRuntime()),
             ("Bun", new BunRuntime())
         };

@@ -30,7 +30,8 @@ public sealed class SessionConfig
     public RuntimeType? RuntimeType { get; set; }
 
     /// <summary>
-    /// Docker 이미지
+    /// 언어의 기본 이미지 대신 쓸 Docker 이미지 (선택적). 지정하면 세션은 Docker 런타임에서 열리고,
+    /// Docker 런타임이 세션의 이미지 지정을 허용하도록 설정돼 있지 않으면 거절된다.
     /// </summary>
     [JsonPropertyName("dockerImage")]
     public string? DockerImage { get; set; }

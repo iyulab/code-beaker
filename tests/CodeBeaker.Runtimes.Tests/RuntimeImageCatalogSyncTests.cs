@@ -56,12 +56,13 @@ public sealed class RuntimeImageCatalogSyncTests
     [InlineData("csharp")]
     public void CatalogImage_IsBuiltAndPublishedFromItsOwnDirectory(string language)
     {
-        var image = LanguageCatalog.Resolve(language).DockerImage;
+        var name = LanguageCatalog.Resolve(language).ImageName;
+        var image = $"{name}:latest";
         var path = $"docker/runtimes/{RuntimeImageFiles.DirectoryFor(language)}";
 
-        // `codebeaker-dotnet:latest` → `dotnet`; the publish job assembles the pushed
-        // tag as `ghcr.io/<owner>/codebeaker-${{ matrix.name }}`.
-        var suffix = image["codebeaker-".Length..image.IndexOf(':')];
+        // `codebeaker-dotnet` → `dotnet`; the publish job assembles the pushed
+        // name as `ghcr.io/<owner>/codebeaker-${{ matrix.name }}`.
+        var suffix = name["codebeaker-".Length..];
 
         BuildStepPairs().Should().Contain((path, image),
             "CI has to build '{0}' for the integration tests", image);

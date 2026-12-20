@@ -100,11 +100,11 @@ CodeBeaker는 **Multi-Runtime 지원 세션 기반 코드 실행 플랫폼**으�
 │  │  - Network: none (isolated)                      │   │
 │  └──────────────────────────────────────────────────┘   │
 │                                                           │
-│  Runtime Images:                                         │
-│  - codebeaker-python:latest  (Python 3.13)              │
-│  - codebeaker-nodejs:latest  (Node.js 24)               │
-│  - codebeaker-golang:latest  (Go 1.27)                  │
-│  - codebeaker-dotnet:latest  (.NET 10)                  │
+│  Runtime Images (ghcr.io/iyulab, tag v<version>):        │
+│  - codebeaker-python         (Python 3.13)              │
+│  - codebeaker-nodejs         (Node.js 24)               │
+│  - codebeaker-golang         (Go 1.27)                  │
+│  - codebeaker-dotnet         (.NET 10)                  │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -477,7 +477,7 @@ public sealed record LanguageDescriptor(
     string DisplayName,             // "Python"
     string Version,                 // 샌드박스 이미지가 제공하는 버전
     IReadOnlyList<string> Aliases,  // ["python", "py", "python3"]
-    string DockerImage);            // "codebeaker-python:latest"
+    string ImageName);              // "codebeaker-python" — 레지스트리와 태그는 DockerRuntimeOptions
 
 public static class LanguageCatalog
 {
@@ -569,7 +569,7 @@ public sealed class SessionConfig
     public string Language { get; set; }
     public RuntimePreference? RuntimePreference { get; set; }  // 속도/보안/메모리/균형
     public RuntimeType? RuntimeType { get; set; }              // 지정하면 선택을 건너뛴다
-    public string? DockerImage { get; set; }
+    public string? DockerImage { get; set; }                   // DockerRuntimeOptions.AllowSessionImage 일 때만
     public int IdleTimeoutMinutes { get; set; } = 30;
     public int MaxLifetimeMinutes { get; set; } = 120;
     public bool PersistFilesystem { get; set; } = true;

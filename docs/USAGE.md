@@ -2,7 +2,17 @@
 
 ## 🚀 빠른 시작
 
-### 1. Docker 이미지 빌드
+### 1. Docker 이미지
+
+Docker 런타임은 처음 쓸 때 자기 판과 함께 발행된 이미지(`ghcr.io/iyulab/codebeaker-<언어>:v<판>`, `linux/amd64`·`linux/arm64`)를 받는다. 따로 할 일은 없다. 다른 이미지를 쓰려면 `DockerRuntimeOptions`(API 서버에서는 구성의 `Docker` 절, 환경 변수로는 `Docker__ImageRegistry` 꼴)를 정한다.
+
+| 설정 | 기본값 | 뜻 |
+|---|---|---|
+| `ImageRegistry` | `ghcr.io/iyulab` | 이미지를 받을 레지스트리(미러 등). 빈 문자열이면 Docker 호스트에 있는 이미지만 쓴다 |
+| `ImageTag` | 이 판의 `v<판>` | 이미지 태그 |
+| `AllowSessionImage` | `false` | 세션이 `dockerImage`로 자기 이미지를 지정하는 것을 허용할지 |
+
+이미지를 고치며 개발할 때는 소스에서 빌드한다. 개발 환경(`dotnet run`)의 API 서버는 `appsettings.Development.json`에 따라 이 이미지를 쓴다.
 
 ```powershell
 # Windows
@@ -1095,8 +1105,7 @@ ws.send(JSON.stringify({
   "idleTimeoutMinutes": 30,
   "maxLifetimeMinutes": 120,
   "memoryLimitMB": 512,
-  "cpuShares": 1024,
-  "dockerImage": "codebeaker-python:latest"
+  "cpuShares": 1024
 }
 ```
 
@@ -1106,7 +1115,7 @@ ws.send(JSON.stringify({
 - `maxLifetimeMinutes`: 최대 생명 주기 (기본: 120분)
 - `memoryLimitMB`: 메모리 제한 (기본: 512MB)
 - `cpuShares`: CPU 점유율 (기본: 1024)
-- `dockerImage`: 커스텀 Docker 이미지 (선택 사항)
+- `dockerImage`: 이 세션을 열 이미지 (선택 사항). 서버가 `AllowSessionImage`를 켰을 때만 쓸 수 있고, 꺼져 있으면 세션이 열리지 않는다. 세션은 Docker 런타임에서 열리며, 이미지는 컨테이너가 계속 돌 수 있게 `sleep`을 갖춰야 한다
 
 ---
 

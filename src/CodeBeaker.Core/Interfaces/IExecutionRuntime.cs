@@ -220,6 +220,11 @@ public sealed class RuntimeConfig
     public string Environment { get; set; } = string.Empty;
 
     /// <summary>
+    /// 컨테이너 이미지 — 컨테이너를 쓰는 런타임만 읽는다. null이면 런타임이 개발환경에 맞는 것을 고른다.
+    /// </summary>
+    public string? Image { get; set; }
+
+    /// <summary>
     /// 작업 디렉토리
     /// </summary>
     public string WorkspaceDirectory { get; set; } = "/workspace";

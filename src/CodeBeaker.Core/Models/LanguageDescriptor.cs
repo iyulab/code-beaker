@@ -9,10 +9,10 @@ namespace CodeBeaker.Core.Models;
 /// <param name="DisplayName">사람에게 보여 줄 이름.</param>
 /// <param name="Version">샌드박스 이미지가 제공하는 언어 버전.</param>
 /// <param name="Aliases">정규 이름을 포함한, 이 언어로 해석되는 모든 이름. 대소문자 무시.</param>
-/// <param name="DockerImage">Docker 런타임이 쓰는 이미지 이름(레지스트리 접두사 없음).</param>
+/// <param name="ImageName">샌드박스 이미지 이름. 레지스트리와 태그는 Docker 런타임의 설정이 정한다.</param>
 public sealed record LanguageDescriptor(
     string Name,
     string DisplayName,
     string Version,
     IReadOnlyList<string> Aliases,
-    string DockerImage);
+    string ImageName);

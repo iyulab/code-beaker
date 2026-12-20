@@ -23,7 +23,7 @@ public sealed class DockerResourceUsageLiveTests
 
     private static async Task WithMonitorAsync(Func<IResourceMonitor, Task> assert)
     {
-        var runtime = new DockerRuntime();
+        var runtime = DockerTestHelper.CreateRuntime();
         var environment = await runtime.CreateEnvironmentAsync(
             new RuntimeConfig { Environment = "python" });
 

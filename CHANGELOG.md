@@ -8,6 +8,42 @@ CodeBeaker is in its `0.x` line: the public contract is not frozen yet, and a
 better design is adopted rather than deferred. Breaking changes therefore appear
 in minor releases, and this file is where a consumer finds out about them.
 
+## [Unreleased]
+
+### Changed
+
+- **The Docker runtime uses the images published with its own version**
+  (`ghcr.io/iyulab/codebeaker-<language>:v<version>`) and pulls them on first
+  use. It used to look for `codebeaker-<language>:latest` on the Docker host, so
+  a machine that had only installed the package could not open a session. To keep
+  using images built with `scripts/build-runtime-images`, pass
+  `new DockerRuntimeOptions { ImageRegistry = "", ImageTag = "latest" }` to
+  `DockerRuntime`; the API server reads the same settings from its `Docker`
+  configuration section.
+- **The `CODEBEAKER_IMAGE_REGISTRY` environment variable is gone.** Set
+  `DockerRuntimeOptions.ImageRegistry` instead (`Docker__ImageRegistry` for the
+  API server).
+- **`LanguageDescriptor.DockerImage` is now `ImageName`**, without a registry or
+  a tag. `DockerRuntimeOptions.ImageFor` gives the full reference, and
+  `language.list` / `GET /api/language` report that reference as `dockerImage`.
+
+### Added
+
+- The runtime images are published for `linux/arm64` as well as `linux/amd64`.
+- `DockerRuntimeOptions`: the registry, the tag, and whether a session may name
+  its own image.
+
+### Fixed
+
+- **A session's `dockerImage` was ignored**: the session opened on the language's
+  default image, or on another runtime, without saying so. It now opens on the
+  image it names when the host sets `DockerRuntimeOptions.AllowSessionImage`, and
+  is refused otherwise. Naming an image together with a runtime other than Docker
+  is refused.
+- An image that cannot be pulled now fails with the reason and the setting to
+  change, instead of a later "no such image" from container creation. References
+  with a registry port or a digest are pulled correctly.
+
 ## [0.3.0]
 
 ### Changed

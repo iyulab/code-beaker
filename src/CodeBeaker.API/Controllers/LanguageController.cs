@@ -1,6 +1,7 @@
 using CodeBeaker.API.Models;
 using CodeBeaker.Core.Models;
 using CodeBeaker.Runtimes;
+using CodeBeaker.Runtimes.Docker;
 using Microsoft.AspNetCore.Mvc;
 
 namespace CodeBeaker.API.Controllers;
@@ -14,10 +15,12 @@ namespace CodeBeaker.API.Controllers;
 public class LanguageController : ControllerBase
 {
     private readonly ILogger<LanguageController> _logger;
+    private readonly DockerRuntimeOptions _dockerOptions;
 
-    public LanguageController(ILogger<LanguageController> logger)
+    public LanguageController(ILogger<LanguageController> logger, DockerRuntimeOptions dockerOptions)
     {
         _logger = logger;
+        _dockerOptions = dockerOptions;
     }
 
     /// <summary>
@@ -61,12 +64,12 @@ public class LanguageController : ControllerBase
         return Ok(ToInfo(language));
     }
 
-    private static LanguageInfo ToInfo(LanguageDescriptor language) => new()
+    private LanguageInfo ToInfo(LanguageDescriptor language) => new()
     {
         Name = language.Name,
         DisplayName = language.DisplayName,
         Version = language.Version,
         Aliases = language.Aliases.ToList(),
-        DockerImage = language.DockerImage
+        DockerImage = _dockerOptions.ImageFor(language)
     };
 }

@@ -35,7 +35,7 @@ public sealed class DockerShellResultLiveTests
         var reason = await DockerTestHelper.GetSkipReasonAsync();
         Skip.If(reason is not null, reason);
 
-        var environment = await new DockerRuntime().CreateEnvironmentAsync(
+        var environment = await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(
             new RuntimeConfig { Environment = "python" });
 
         await using (environment)
@@ -70,7 +70,7 @@ public sealed class DockerShellResultLiveTests
         var reason = await DockerTestHelper.GetSkipReasonAsync();
         Skip.If(reason is not null, reason);
 
-        var environment = await new DockerRuntime().CreateEnvironmentAsync(
+        var environment = await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(
             new RuntimeConfig { Environment = "python" });
 
         await using (environment)

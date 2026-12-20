@@ -24,7 +24,7 @@ public class RuntimeBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _dockerRuntime = new DockerRuntime();
+        _dockerRuntime = new DockerRuntime(BenchmarkImages.Local);
         _denoRuntime = new DenoRuntime();
         _bunRuntime = new BunRuntime();
     }

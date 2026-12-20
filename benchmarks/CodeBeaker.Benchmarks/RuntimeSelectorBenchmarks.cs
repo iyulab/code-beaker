@@ -25,7 +25,7 @@ public class RuntimeSelectorBenchmarks
     {
         _runtimes = new List<IExecutionRuntime>
         {
-            new DockerRuntime(),
+            new DockerRuntime(BenchmarkImages.Local),
             new DenoRuntime(),
             new BunRuntime()
         };

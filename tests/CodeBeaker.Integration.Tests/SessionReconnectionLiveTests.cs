@@ -28,9 +28,9 @@ public sealed class SessionReconnectionLiveTests : IDisposable
     public SessionReconnectionLiveTests()
     {
         _creator = new SessionManager(
-            _sharedStore, new List<IExecutionRuntime> { new CodeBeaker.Runtimes.Docker.DockerRuntime() });
+            _sharedStore, new List<IExecutionRuntime> { DockerTestHelper.CreateRuntime() });
         _other = new SessionManager(
-            _sharedStore, new List<IExecutionRuntime> { new CodeBeaker.Runtimes.Docker.DockerRuntime() });
+            _sharedStore, new List<IExecutionRuntime> { DockerTestHelper.CreateRuntime() });
     }
 
     private static async Task SkipIfDockerUnavailableAsync()

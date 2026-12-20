@@ -53,17 +53,31 @@ public sealed class SessionManager : ISessionManager, IDisposable
             throw new InvalidOperationException("Failed to acquire lock for session creation");
         }
 
-        // 1. 런타임 선택
+        // 1. 런타임 선택 — 이미지를 지정한 세션은 그 이미지를 쓰는 유일한 런타임에서만 연다.
+        // 다른 런타임은 지정을 무시하므로, 호출자가 고른 환경이 아닌 곳에서 돌게 된다.
+        var runtimeType = config.RuntimeType;
+        if (!string.IsNullOrWhiteSpace(config.DockerImage))
+        {
+            if (runtimeType is { } requested && requested != RuntimeType.Docker)
+            {
+                throw new ArgumentException(
+                    $"A session that names a Docker image runs on the Docker runtime, but {requested} was requested.",
+                    nameof(config));
+            }
+
+            runtimeType = RuntimeType.Docker;
+        }
+
         IExecutionRuntime runtime;
-        if (config.RuntimeType.HasValue)
+        if (runtimeType.HasValue)
         {
             // 특정 런타임 강제 지정
             runtime = await _runtimeSelector.SelectByTypeAsync(
-                config.RuntimeType.Value,
+                runtimeType.Value,
                 config.Language,
                 cancellationToken)
                 ?? throw new InvalidOperationException(
-                    $"Runtime {config.RuntimeType.Value} not available for {config.Language}");
+                    $"Runtime {runtimeType.Value} not available for {config.Language}");
         }
         else
         {
@@ -219,6 +233,7 @@ public sealed class SessionManager : ISessionManager, IDisposable
         return new RuntimeConfig
         {
             Environment = config.Language,
+            Image = config.DockerImage,
             WorkspaceDirectory = Path.Combine(
                 Path.GetTempPath(),
                 $"codebeaker-{sessionId}"),
@@ -430,18 +445,6 @@ public sealed class SessionManager : ISessionManager, IDisposable
             // 리소스 조회 실패 시 null 반환
             return null;
         }
-    }
-
-    private static string GetDefaultImage(string language)
-    {
-        return language.ToLowerInvariant() switch
-        {
-            "python" => "codebeaker-python:latest",
-            "javascript" or "js" or "nodejs" => "codebeaker-nodejs:latest",
-            "go" or "golang" => "codebeaker-golang:latest",
-            "csharp" or "cs" or "dotnet" => "codebeaker-dotnet:latest",
-            _ => throw new NotSupportedException($"Language not supported: {language}")
-        };
     }
 
     public void Dispose()

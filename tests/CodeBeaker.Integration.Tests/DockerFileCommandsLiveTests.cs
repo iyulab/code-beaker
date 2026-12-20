@@ -32,7 +32,7 @@ public sealed class DockerFileCommandsLiveTests
         var reason = await DockerTestHelper.GetSkipReasonAsync();
         Skip.If(reason is not null, reason);
 
-        await using var environment = await new DockerRuntime().CreateEnvironmentAsync(new RuntimeConfig { Environment = language });
+        await using var environment = await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(new RuntimeConfig { Environment = language });
 
         var write = await environment.ExecuteAsync(new WriteFileCommand { Path = "probe.txt", Content = language });
 
@@ -247,7 +247,7 @@ public sealed class DockerFileCommandsLiveTests
         var reason = await DockerTestHelper.GetSkipReasonAsync();
         Skip.If(reason is not null, reason);
 
-        return await new DockerRuntime().CreateEnvironmentAsync(new RuntimeConfig { Environment = "python" });
+        return await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(new RuntimeConfig { Environment = "python" });
     }
 
     private static async Task<string> Sha256InContainerAsync(IExecutionEnvironment environment, string path)
