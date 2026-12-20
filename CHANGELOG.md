@@ -8,7 +8,7 @@ CodeBeaker is in its `0.x` line: the public contract is not frozen yet, and a
 better design is adopted rather than deferred. Breaking changes therefore appear
 in minor releases, and this file is where a consumer finds out about them.
 
-## [Unreleased]
+## [0.4.0]
 
 ### Changed
 

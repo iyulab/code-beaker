@@ -16,7 +16,7 @@
     발행 잡은 태그 vX.Y.Z가 이 값과 같은지 발행 전에 단언한다 — docs/RELEASING.md.
   -->
   <PropertyGroup>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
   </PropertyGroup>
 
   <!-- NuGet 패키지 메타데이터. 패키지로 나가는 프로젝트만 IsPackable=true로 opt-in 한다. -->
