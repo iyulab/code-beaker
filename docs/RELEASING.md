@@ -26,7 +26,7 @@ API 서버(GitHub Release의 tarball + GHCR 런타임 이미지)를 함께 릴�
 
 4. **CI가 하는 것** (전부 태그 push에서만 실행된다)
    - `prepare-release` — API 서버 tarball을 GitHub Release에 첨부(릴리스 노트 자동 생성)
-   - `publish-runtime-images` — 런타임 이미지 4종을 GHCR에 `:latest`와 `:vX.Y.Z`로 push
+   - `publish-runtime-images` — 런타임 이미지 4종을 아키텍처별(`amd64`·`arm64`)로 GHCR에 push, 이어 `publish-runtime-manifests`가 `:latest`와 `:vX.Y.Z`로 묶는다
    - `pack-nuget` → `publish-nuget` — 패키지 3종을 pack 해 artifact로 올리고, 중앙 발행 워크플로
      [`iyulab/nuget-publish`](https://github.com/iyulab/nuget-publish)에 nuget.org push를 요청한 뒤 결과를 기다린다.
      같은 버전이 이미 있으면 건너뛰므로 실패한 실행을 다시 돌려도 안전하다.
