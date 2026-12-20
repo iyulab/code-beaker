@@ -177,6 +177,8 @@ jobs:
         if grep -Eq "Skipped: *[1-9]" integration-output.txt; then
           echo "::error::Integration tests were skipped — a skipped test verifies nothing."
           grep -E "Passed!|Failed!|Skipped" integration-output.txt || true
+          echo "Reasons:"
+          grep -hoE "<Message>[^<]*" TestResults/*.trx | sort | uniq -c || true
           exit 1
         fi
 

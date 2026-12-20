@@ -56,7 +56,43 @@ public sealed class RedisContainerFixture : IAsyncLifetime
         }
     }
 
+    /// <summary>
+    /// 이미지를 받는다. 레지스트리의 일시적 실패 한 번이 이 묶음 전체를 건너뛰게 하지 않도록 몇 번 다시 시도한다.
+    /// </summary>
     private async Task EnsureImageAsync()
+    {
+        const int attempts = 4;
+        var separator = Image.LastIndexOf(':');
+
+        for (var attempt = 1; !await ImageExistsAsync(); attempt++)
+        {
+            try
+            {
+                await _docker.Images.CreateImageAsync(
+                    new ImagesCreateParameters
+                    {
+                        FromImage = Image[..separator],
+                        Tag = Image[(separator + 1)..]
+                    },
+                    authConfig: null,
+                    new Progress<JSONMessage>());
+
+                if (!await ImageExistsAsync())
+                {
+                    // 당겨 오기는 응답을 흘려보내는 도중에도 실패한다 — 끝났다는 것이 받았다는 뜻은 아니다.
+                    throw new InvalidOperationException($"the pull of {Image} ended without the image");
+                }
+
+                return;
+            }
+            catch (Exception) when (attempt < attempts)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(5 * attempt));
+            }
+        }
+    }
+
+    private async Task<bool> ImageExistsAsync()
     {
         var existing = await _docker.Images.ListImagesAsync(new ImagesListParameters
         {
@@ -66,20 +102,7 @@ public sealed class RedisContainerFixture : IAsyncLifetime
             }
         });
 
-        if (existing.Any())
-        {
-            return;
-        }
-
-        var separator = Image.LastIndexOf(':');
-        await _docker.Images.CreateImageAsync(
-            new ImagesCreateParameters
-            {
-                FromImage = Image[..separator],
-                Tag = Image[(separator + 1)..]
-            },
-            authConfig: null,
-            new Progress<JSONMessage>());
+        return existing.Any();
     }
 
     private async Task<int> StartContainerAsync()
