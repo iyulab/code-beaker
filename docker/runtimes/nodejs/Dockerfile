@@ -1,5 +1,5 @@
 # Node.js 런타임 Docker 이미지
-FROM node:24-slim
+FROM node:25-slim
 
 # 작업 디렉토리 설정 및 권한 부여 — WORKDIR 이 만든 디렉터리는 root 소유라 비root 사용자가 쓰지 못한다
 WORKDIR /workspace
