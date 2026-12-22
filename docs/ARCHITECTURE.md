@@ -104,7 +104,7 @@ CodeBeaker는 **Multi-Runtime 지원 세션 기반 코드 실행 플랫폼**으�
 │  - codebeaker-python         (Python 3.13)              │
 │  - codebeaker-nodejs         (Node.js 24)               │
 │  - codebeaker-golang         (Go 1.27)                  │
-│  - codebeaker-dotnet         (.NET 10)                  │
+│  - codebeaker-dotnet         (.NET 11)                  │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -343,6 +343,7 @@ public sealed class SessionManager : ISessionManager
 | InstallPackagesCommand | `install_packages` | 패키지 설치 |
 | DiffCommand | `diff` | 차이 생성 |
 | ApplyPatchCommand | `apply_patch` | 패치 적용 |
+| StartServiceCommand | `start_service` | 세션 옆에 서비스 띄우기 |
 
 **지원 범위는 런타임마다 다르다.** 타입이 선언돼 있다고 모든 런타임이 처리하는 것은 아니며,
 지원하지 않는 조합은 `NotSupportedException` 으로 거절된다. 모든 런타임이 처리하는 것은
@@ -359,6 +360,7 @@ public sealed class SessionManager : ISessionManager
 | `list_files` | ✅ | — | — | — | — | — |
 | `diff` | ✅ | — | — | — | — | — |
 | `apply_patch` | ✅ | — | — | — | — | — |
+| `start_service` | ✅ | — | — | — | — | — |
 | `install_packages` | — | ✅ | ✅ | — | — | — |
 
 #### JSON 다형성 구조
@@ -366,7 +368,7 @@ public sealed class SessionManager : ISessionManager
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "type")]
 [JsonDerivedType(typeof(WriteFileCommand), typeDiscriminator: "write_file")]
 [JsonDerivedType(typeof(ReadFileCommand), typeDiscriminator: "read_file")]
-// ... 위 표의 10개 타입
+// ... 위 표의 11개 타입
 public abstract class Command
 {
     public abstract string Type { get; }

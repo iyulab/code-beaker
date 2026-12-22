@@ -900,6 +900,51 @@ for (let i = 0; i < 10; i++) {
 `targetPath`는 패치할 **파일**이다(생략하면 패치 헤더의 파일명을 쓴다). 적용되지 않는 헝크가 있으면
 명령이 실패하고, `result`에는 어느 헝크가 실패했는지 담긴 패치 결과가 그대로 실린다. 대상 파일이 없어도 실패한다.
 
+### 11. StartServiceCommand
+
+**세션 옆에 서비스 띄우기** (Docker 런타임)
+
+```json
+{
+  "type": "start_service",
+  "service": "postgres"
+}
+```
+
+준비될 때까지 기다린 뒤 접속 방법을 돌려준다. 이미 띄운 이름이면 같은 답을 바로 준다.
+
+```json
+{ "host": "postgres", "connection": "Host=postgres;Username=postgres;Password=throwaway" }
+```
+
+무엇을 띄울 수 있는지는 호스트가 이름으로 정한다. 정하지 않으면 아무것도 띄울 수 없다.
+
+```json
+{
+  "Docker": {
+    "Services": {
+      "postgres": {
+        "Image": "postgres:17-alpine",
+        "Environment": { "POSTGRES_PASSWORD": "throwaway" },
+        "Connection": "Host=postgres;Username=postgres;Password=throwaway",
+        "ReadyCommand": [ "pg_isready", "-h", "127.0.0.1" ]
+      }
+    }
+  }
+}
+```
+
+| 설정 | 기본값 | 뜻 |
+|---|---|---|
+| `Image` | (필수) | 띄울 이미지. 처음 쓸 때 받는다 |
+| `Environment` | 없음 | 서비스 컨테이너의 환경 변수. 세션에는 보이지 않는다 |
+| `Connection` | 없음 | 세션에 그대로 주는 접속 방법. 세션 안의 코드가 읽으므로 다른 곳에서 쓰지 않는 비밀번호만 넣는다 |
+| `ReadyCommand` | 없음 | 서비스 컨테이너 안에서 성공하면 준비된 것으로 보는 명령. 없으면 컨테이너가 뜨는 즉시 준비된 것으로 본다 |
+| `StartTimeout` | 2분 | 준비될 때까지 기다리는 시간(이미지를 받는 시간은 빼고) |
+| `MemoryLimitMB` | 2048 | 서비스 컨테이너의 메모리. 세션의 한도에 들지 않는다 |
+
+서비스는 그 세션만 닿는 네트워크에 놓인다. 그 네트워크에는 인터넷 · 호스트 · 다른 세션으로 나가는 길이 없다. 세션을 닫으면 함께 지워진다.
+
 > **런타임마다 지원하는 타입이 다르다.** 지원하지 않는 조합은 거절되며, 모든 런타임이
 > 처리하는 것은 `shell` 뿐이다. 조합표는 `ARCHITECTURE.md` 의 「Command 타입 시스템」 절에 있다.
 
