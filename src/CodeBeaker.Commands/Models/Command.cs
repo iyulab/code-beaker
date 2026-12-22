@@ -16,6 +16,7 @@ namespace CodeBeaker.Commands.Models;
 [JsonDerivedType(typeof(ListFilesCommand), typeDiscriminator: "list_files")]
 [JsonDerivedType(typeof(DiffCommand), typeDiscriminator: "diff")]
 [JsonDerivedType(typeof(ApplyPatchCommand), typeDiscriminator: "apply_patch")]
+[JsonDerivedType(typeof(StartServiceCommand), typeDiscriminator: "start_service")]
 public abstract class Command
 {
     /// <summary>

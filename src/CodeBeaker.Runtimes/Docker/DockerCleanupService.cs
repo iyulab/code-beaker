@@ -7,7 +7,7 @@ using Microsoft.Extensions.Logging;
 namespace CodeBeaker.Runtimes.Docker;
 
 /// <summary>
-/// Reclaims CodeBeaker containers that outlived the session that created them.
+/// Reclaims CodeBeaker containers and networks that outlived the session that created them.
 /// It is a backstop for the ordinary cleanup paths (session close, environment
 /// disposal), so it runs on a fixed interval for as long as the host lives —
 /// a container leaked by an abnormal exit is collected on the next sweep, not
@@ -94,12 +94,6 @@ public sealed class DockerCleanupService : BackgroundService
                 },
                 cancellationToken);
 
-            if (containers.Count == 0)
-            {
-                _logger.LogDebug("No CodeBeaker containers found");
-                return;
-            }
-
             var now = _timeProvider.GetUtcNow();
             var cleanedCount = 0;
 
@@ -107,7 +101,7 @@ public sealed class DockerCleanupService : BackgroundService
             {
                 try
                 {
-                    if (!TryGetAge(container, now, out var age))
+                    if (!TryGetAge(container.Labels, now, out var age))
                     {
                         continue;
                     }
@@ -137,7 +131,7 @@ public sealed class DockerCleanupService : BackgroundService
 
                     await _docker.Containers.RemoveContainerAsync(
                         container.ID,
-                        new ContainerRemoveParameters { Force = true },
+                        new ContainerRemoveParameters { Force = true, RemoveVolumes = true },
                         cancellationToken);
 
                     cleanedCount++;
@@ -145,6 +139,25 @@ public sealed class DockerCleanupService : BackgroundService
                 catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
                 {
                     _logger.LogError(ex, "Error cleaning up container {ContainerId}", container.ID[..12]);
+                }
+            }
+
+            // After the containers: a network goes only when nothing is attached to it.
+            var networks = await _docker.Networks.ListNetworksAsync(new NetworksListParameters { Filters = filters }, cancellationToken);
+            foreach (var network in networks)
+            {
+                if (!TryGetAge(network.Labels, now, out var age) || age <= _maxContainerAge)
+                {
+                    continue;
+                }
+
+                try
+                {
+                    await _docker.Networks.DeleteNetworkAsync(network.ID, cancellationToken);
+                }
+                catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+                {
+                    _logger.LogError(ex, "Error removing network {Network}", network.Name);
                 }
             }
 
@@ -168,12 +181,12 @@ public sealed class DockerCleanupService : BackgroundService
     /// every age by the host's own offset, in whichever direction that offset
     /// runs.
     /// </summary>
-    private static bool TryGetAge(ContainerListResponse container, DateTimeOffset now, out TimeSpan age)
+    private static bool TryGetAge(IDictionary<string, string>? labels, DateTimeOffset now, out TimeSpan age)
     {
         age = default;
 
-        if (container.Labels is null ||
-            !container.Labels.TryGetValue("codebeaker.created", out var createdLabel) ||
+        if (labels is null ||
+            !labels.TryGetValue("codebeaker.created", out var createdLabel) ||
             string.IsNullOrEmpty(createdLabel))
         {
             return false;

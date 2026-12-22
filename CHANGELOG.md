@@ -10,6 +10,16 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ## [Unreleased]
 
+### Added
+
+- **A session can start a service next to it**, such as the database its code
+  needs: the `start_service` command (`StartServiceCommand`) starts it, waits until
+  it is ready and returns how to connect (`StartedService`). The host decides what
+  is offered, by name, in `DockerRuntimeOptions.Services` (`Docker:Services` in the
+  API server); nothing is offered by default. Services share a network with their
+  session that has no route to the internet, the host or other sessions, and are
+  removed with the session. Docker runtime only.
+
 ### Changed
 
 - **`SessionManager` is no longer `IDisposable`.** It held a Docker client of its

@@ -144,6 +144,8 @@ public sealed class DockerRuntime : IExecutionRuntime, IReconnectableRuntime
         {
             // 이미 사라졌거나 지금은 지울 수 없다. 어느 쪽이든 되살릴 수 없다는 답은 같다.
         }
+
+        await DockerSessionServices.RemoveAllAsync(_docker, containerId, cancellationToken);
     }
 }
 
@@ -158,6 +160,7 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
     private readonly CommandExecutor _commandExecutor;
     private readonly RuntimeConfig _config;
     private readonly DockerRuntimeOptions _options;
+    private readonly DockerSessionServices _services;
     private string _containerId = string.Empty;
 
     public DockerEnvironment(
@@ -171,6 +174,7 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
         _commandExecutor = commandExecutor;
         _config = config;
         _options = options;
+        _services = new DockerSessionServices(docker, commandExecutor, options);
 
         // Phase 6.3: 기존 컨테이너 ID가 제공되면 재연결 모드
         if (!string.IsNullOrEmpty(existingContainerId))
@@ -199,7 +203,12 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
         {
             // Docker 이미지 결정
             var dockerImage = SelectImage(_config, _options);
-            await EnsureImageAsync(dockerImage, cancellationToken);
+            await DockerImages.EnsureAsync(
+                _docker,
+                dockerImage,
+                $"To use images built on this host, set {nameof(DockerRuntimeOptions)}.{nameof(DockerRuntimeOptions.ImageRegistry)} "
+                + $"to an empty string and {nameof(DockerRuntimeOptions.ImageTag)} to their tag.",
+                cancellationToken);
 
             // 컨테이너 생성 (장기 실행)
             var createParams = new CreateContainerParameters
@@ -250,7 +259,9 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
 
         try
         {
-            var result = await _commandExecutor.ExecuteAsync(command, _containerId, cancellationToken);
+            var result = command is StartServiceCommand start
+                ? await _services.StartAsync(start, _containerId, cancellationToken)
+                : await _commandExecutor.ExecuteAsync(command, _containerId, cancellationToken);
             State = EnvironmentState.Idle;
             return result;
         }
@@ -318,6 +329,9 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
             // 컨테이너가 이미 없을 수 있음
             State = EnvironmentState.Stopped;
         }
+
+        // After the sandbox: a network goes only when nothing is attached to it.
+        await DockerSessionServices.RemoveAllAsync(_docker, _containerId, cancellationToken);
     }
 
     public async ValueTask DisposeAsync()
@@ -622,75 +636,5 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
         }
 
         return options.ImageFor(language);
-    }
-
-    /// <summary>
-    /// 데몬에 <paramref name="image"/>가 없으면 pull한다 — <c>docker run</c>이 하는 것과
-    /// 같은 온디맨드 fetch이지만 Docker.DotNet의 <c>CreateContainerAsync</c>는 이걸 직접
-    /// 해주지 않는다.
-    /// </summary>
-    private async Task EnsureImageAsync(string image, CancellationToken cancellationToken)
-    {
-        if (await ImageExistsAsync(image, cancellationToken))
-        {
-            return;
-        }
-
-        // 태그는 마지막 '/' 뒤의 ':' 이다 — 그 앞의 ':' 는 레지스트리 포트다. digest 로 지정한
-        // 이미지는 이름에 그대로 두어야 데몬이 digest 로 받는다.
-        var separator = image.Contains('@') ? -1 : image.IndexOf(':', image.LastIndexOf('/') + 1);
-        var parameters = separator < 0
-            ? new ImagesCreateParameters { FromImage = image, Tag = image.Contains('@') ? null : "latest" }
-            : new ImagesCreateParameters { FromImage = image[..separator], Tag = image[(separator + 1)..] };
-
-        string? reason = null;
-        try
-        {
-            await _docker.Images.CreateImageAsync(
-                parameters,
-                authConfig: null,
-                progress: new PullErrors(message => reason = message),
-                cancellationToken);
-        }
-        catch (DockerApiException e)
-        {
-            reason = e.Message;
-        }
-
-        // 데몬은 200 으로 응답을 시작한 뒤 본문으로 실패를 알리기도 한다. 그래서 예외가 없었다는
-        // 것이 아니라 이미지가 실제로 있는지를 본다.
-        if (!await ImageExistsAsync(image, cancellationToken))
-        {
-            throw new InvalidOperationException(
-                $"The sandbox image '{image}' is not on the Docker host and could not be pulled"
-                + $"{(string.IsNullOrWhiteSpace(reason) ? "" : $": {reason.Trim().TrimEnd('.')}")}. To use images built on this host, set "
-                + $"{nameof(DockerRuntimeOptions)}.{nameof(DockerRuntimeOptions.ImageRegistry)} to an empty string and "
-                + $"{nameof(DockerRuntimeOptions.ImageTag)} to their tag.");
-        }
-    }
-
-    private async Task<bool> ImageExistsAsync(string image, CancellationToken cancellationToken)
-    {
-        try
-        {
-            await _docker.Images.InspectImageAsync(image, cancellationToken);
-            return true;
-        }
-        catch (DockerImageNotFoundException)
-        {
-            return false;
-        }
-    }
-
-    /// <summary>Synchronous on purpose: <see cref="Progress{T}"/> posts its callbacks, so an error could arrive after the pull returned.</summary>
-    private sealed class PullErrors(Action<string> report) : IProgress<JSONMessage>
-    {
-        public void Report(JSONMessage value)
-        {
-            if (value.Error?.Message is { Length: > 0 } message)
-            {
-                report(message);
-            }
-        }
     }
 }

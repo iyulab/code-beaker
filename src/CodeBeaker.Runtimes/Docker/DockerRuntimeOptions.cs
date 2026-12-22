@@ -32,6 +32,12 @@ public sealed class DockerRuntimeOptions
     /// </summary>
     public bool AllowSessionImage { get; set; }
 
+    /// <summary>
+    /// The services a session may start next to it, by the name it asks for — also their host name in the
+    /// session, so letters, digits and hyphens only. Empty by default. A service has no way out of the session's own network.
+    /// </summary>
+    public Dictionary<string, DockerServiceOptions> Services { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+
     /// <summary>The image a session in <paramref name="language"/> runs on unless it names its own.</summary>
     public string ImageFor(LanguageDescriptor language)
     {

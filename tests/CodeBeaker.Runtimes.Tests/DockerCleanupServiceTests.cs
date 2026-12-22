@@ -50,6 +50,11 @@ public sealed class DockerCleanupServiceTests
 
         var docker = new Mock<IDockerClient>();
         docker.SetupGet(d => d.Containers).Returns(operations.Object);
+        var networks = new Mock<INetworkOperations>();
+        networks
+            .Setup(n => n.ListNetworksAsync(It.IsAny<NetworksListParameters>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+        docker.SetupGet(d => d.Networks).Returns(networks.Object);
         return (docker, operations);
     }
 
@@ -124,6 +129,25 @@ public sealed class DockerCleanupServiceTests
         containers.Verify(
             c => c.RemoveContainerAsync(It.IsAny<string>(), It.IsAny<ContainerRemoveParameters>(), It.IsAny<CancellationToken>()),
             Times.Never);
+    }
+
+    /// <summary>The network of a sandbox's services is not removed with the containers on it.</summary>
+    [Fact]
+    public async Task Sweep_RemovesOldNetworksOnly()
+    {
+        var (docker, _) = DockerReturning();
+        var networks = Mock.Get(docker.Object.Networks);
+        networks
+            .Setup(n => n.ListNetworksAsync(It.IsAny<NetworksListParameters>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([Network("old", Now.AddHours(-25)), Network("new", Now.AddHours(-1))]);
+
+        await ServiceFor(docker).CleanupZombieContainersAsync();
+
+        networks.Verify(n => n.DeleteNetworkAsync("old", It.IsAny<CancellationToken>()), Times.Once);
+        networks.Verify(n => n.DeleteNetworkAsync("new", It.IsAny<CancellationToken>()), Times.Never);
+
+        static NetworkResponse Network(string id, DateTimeOffset created) =>
+            new() { ID = id, Labels = new Dictionary<string, string> { ["codebeaker.created"] = created.ToString("o") } };
     }
 
     /// <summary>
