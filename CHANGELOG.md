@@ -22,6 +22,8 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ### Changed
 
+- **Closing a Docker session takes no grace period any more** — its container is
+  killed at once instead of after five seconds.
 - **`SessionManager` is no longer `IDisposable`.** It held a Docker client of its
   own to close Docker sessions; now the runtime that opened a session closes it.
 

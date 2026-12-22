@@ -312,11 +312,8 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
 
         try
         {
-            await _docker.Containers.StopContainerAsync(
-                _containerId,
-                new ContainerStopParameters { WaitBeforeKillSeconds = 5 },
-                cancellationToken);
-
+            // Killed, not stopped: nothing in a sandbox outlives it, and its first process ignores the
+            // signal to stop, so every close would wait for the whole grace period.
             await _docker.Containers.RemoveContainerAsync(
                 _containerId,
                 new ContainerRemoveParameters { Force = true },
