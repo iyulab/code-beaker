@@ -43,8 +43,9 @@ public sealed class RuntimeImageSupportWindowTests
             + "1.27 having shipped on 2026-08-19 (the day 1.25 lost support, which is what a "
             + "1.27 release means) and a release cadence of roughly six months, putting 1.29 "
             + "around 2027-08 — re-derive it the same way rather than extending it blindly"),
-        ("csharp", "10.0", new DateOnly(2028, 11, 14),
-            ".NET 10 end-of-life, per endoflife.date as recorded on 2026-09-07"),
+        ("csharp", "11.0", new DateOnly(2028, 11, 14),
+            ".NET 11 end-of-life, per the .NET release index as recorded on 2026-12-22; the .NET 10 "
+            + "runtime the image also carries ends support on the same day"),
     ];
 
     /// <summary>

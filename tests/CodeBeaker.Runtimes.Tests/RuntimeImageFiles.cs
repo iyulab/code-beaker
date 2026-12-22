@@ -38,7 +38,10 @@ internal static class RuntimeImageFiles
         return tag.Split('-')[0];
     }
 
-    /// <summary>The image the given runtime directory's Dockerfile is built from.</summary>
+    /// <summary>
+    /// The image the given runtime directory's Dockerfile is built from: that of the last
+    /// stage, since earlier ones only supply files to it.
+    /// </summary>
     internal static string ReadBaseImage(string directory)
     {
         var dockerfile = Path.Combine(RepositoryRoot().FullName, "docker", "runtimes", directory, "Dockerfile");
@@ -49,7 +52,7 @@ internal static class RuntimeImageFiles
         }
 
         var from = File.ReadLines(dockerfile)
-            .FirstOrDefault(l => l.StartsWith("FROM ", StringComparison.Ordinal))
+            .LastOrDefault(l => l.StartsWith("FROM ", StringComparison.Ordinal))
             ?? throw new InvalidOperationException($"'{dockerfile}' has to declare a base image.");
 
         // `FROM <image>` — a build stage alias (`AS build`) would follow the image.

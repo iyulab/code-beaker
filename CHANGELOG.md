@@ -8,6 +8,17 @@ CodeBeaker is in its `0.x` line: the public contract is not frozen yet, and a
 better design is adopted rather than deferred. Breaking changes therefore appear
 in minor releases, and this file is where a consumer finds out about them.
 
+## [Unreleased]
+
+### Changed
+
+- **The C# image is built on the .NET 11 SDK** and carries the .NET 10 runtime and
+  reference packs beside it, so projects targeting `net11.0` build and `net10.0`
+  projects still run on .NET 10. The C# entry of `language.list` and
+  `GET /api/language` reports `11.0`. The image no longer contains the .NET 10
+  SDK: a repository whose `global.json` pins it without rolling forward to a newer
+  major needs its own image (`DockerRuntimeOptions.ImageRegistry`).
+
 ## [0.4.0]
 
 ### Changed
