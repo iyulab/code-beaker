@@ -12,7 +12,7 @@ namespace CodeBeaker.Integration.Tests;
 /// <summary>
 /// Session Manager 통합 테스트
 /// </summary>
-public sealed class SessionManagerTests : IDisposable
+public sealed class SessionManagerTests
 {
     private readonly SessionManager _sessionManager;
 
@@ -326,10 +326,5 @@ public sealed class SessionManagerTests : IDisposable
 
         // Cleanup
         await _sessionManager.CloseSessionAsync(session.SessionId);
-    }
-
-    public void Dispose()
-    {
-        _sessionManager.Dispose();
     }
 }

@@ -22,7 +22,7 @@ public sealed class SessionImageTests
         RuntimeConfig? received = null;
         var docker = Runtime(RuntimeType.Docker, startupMs: 2000, config => received = config);
         var faster = Runtime(RuntimeType.Deno, startupMs: 1, _ => { });
-        using var sessions = new SessionManager(new InMemorySessionStore(), [faster, docker]);
+        var sessions = new SessionManager(new InMemorySessionStore(), [faster, docker]);
 
         var session = await sessions.CreateSessionAsync(new SessionConfig
         {
@@ -39,7 +39,7 @@ public sealed class SessionImageTests
     public async Task AnImageWithAnotherRuntime_IsRefused()
     {
         var opened = false;
-        using var sessions = new SessionManager(
+        var sessions = new SessionManager(
             new InMemorySessionStore(), [Runtime(RuntimeType.Deno, startupMs: 1, _ => opened = true)]);
 
         await Assert.ThrowsAsync<ArgumentException>(() => sessions.CreateSessionAsync(new SessionConfig

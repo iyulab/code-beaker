@@ -105,7 +105,7 @@ public sealed class SessionReconnectTests
     {
         var environment = Mock.Of<IExecutionEnvironment>();
         var runtime = new ReconnectableFakeRuntime(environment);
-        using var manager = ManagerWith(runtime);
+        var manager = ManagerWith(runtime);
 
         var result = await manager.ReconstructEnvironmentAsync(SessionWith("container-abc"), CancellationToken.None);
 
@@ -118,7 +118,7 @@ public sealed class SessionReconnectTests
     {
         // 재연결된 세션이 원래보다 느슨한 권한으로 살아나면 안 된다.
         var runtime = new ReconnectableFakeRuntime(Mock.Of<IExecutionEnvironment>());
-        using var manager = ManagerWith(runtime);
+        var manager = ManagerWith(runtime);
 
         await manager.ReconstructEnvironmentAsync(
             SessionWith("container-abc", disableNetwork: true),
@@ -133,7 +133,7 @@ public sealed class SessionReconnectTests
     [Fact]
     public async Task ShouldNotReconnect_WhenTheRuntimeCannot()
     {
-        using var manager = ManagerWith(new ProcessFakeRuntime());
+        var manager = ManagerWith(new ProcessFakeRuntime());
 
         var result = await manager.ReconstructEnvironmentAsync(SessionWith("container-abc"), CancellationToken.None);
 
@@ -151,7 +151,7 @@ public sealed class SessionReconnectTests
     {
         var environment = Mock.Of<IExecutionEnvironment>();
         var runtime = new ReconnectableFakeRuntime(environment, type: RuntimeType.Deno);
-        using var manager = ManagerWith(runtime);
+        var manager = ManagerWith(runtime);
 
         var result = await manager.ReconstructEnvironmentAsync(
             SessionWith("env-abc", runtimeType: RuntimeType.Deno),
@@ -165,7 +165,7 @@ public sealed class SessionReconnectTests
     public async Task ShouldNotReconnect_WhenTheSessionHasNoEnvironmentId()
     {
         var runtime = new ReconnectableFakeRuntime(Mock.Of<IExecutionEnvironment>());
-        using var manager = ManagerWith(runtime);
+        var manager = ManagerWith(runtime);
 
         var result = await manager.ReconstructEnvironmentAsync(SessionWith(string.Empty), CancellationToken.None);
 
@@ -181,7 +181,7 @@ public sealed class SessionReconnectTests
     public async Task ShouldPropagate_WhenReconnectingThrows()
     {
         var runtime = new ReconnectableFakeRuntime(null, new InvalidOperationException("daemon unreachable"));
-        using var manager = ManagerWith(runtime);
+        var manager = ManagerWith(runtime);
 
         var act = () => manager.ReconstructEnvironmentAsync(SessionWith("container-abc"), CancellationToken.None);
 
@@ -205,7 +205,7 @@ public sealed class SessionReconnectTests
     {
         var session = SessionWith("container-abc");
         var store = await StoreWith(session);
-        using var manager = new SessionManager(store, new[] { new ReconnectableFakeRuntime(null) });
+        var manager = new SessionManager(store, new[] { new ReconnectableFakeRuntime(null) });
 
         var loaded = await manager.GetSessionAsync(session.SessionId);
 
@@ -226,7 +226,7 @@ public sealed class SessionReconnectTests
         var session = SessionWith("container-abc");
         var store = await StoreWith(session);
         var runtime = new ReconnectableFakeRuntime(null, new InvalidOperationException("daemon unreachable"));
-        using var manager = new SessionManager(store, new[] { runtime });
+        var manager = new SessionManager(store, new[] { runtime });
 
         var loaded = await manager.GetSessionAsync(session.SessionId);
 

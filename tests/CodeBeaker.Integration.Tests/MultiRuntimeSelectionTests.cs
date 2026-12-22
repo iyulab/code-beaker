@@ -13,7 +13,7 @@ namespace CodeBeaker.Integration.Tests;
 /// <summary>
 /// Multi-Runtime 선택 및 실행 테스트
 /// </summary>
-public sealed class MultiRuntimeSelectionTests : IDisposable
+public sealed class MultiRuntimeSelectionTests
 {
     private readonly SessionManager _sessionManager;
 
@@ -235,10 +235,5 @@ public sealed class MultiRuntimeSelectionTests : IDisposable
         // Cleanup
         await _sessionManager.CloseSessionAsync(dockerSession.SessionId);
         await _sessionManager.CloseSessionAsync(jsSession.SessionId);
-    }
-
-    public void Dispose()
-    {
-        _sessionManager.Dispose();
     }
 }

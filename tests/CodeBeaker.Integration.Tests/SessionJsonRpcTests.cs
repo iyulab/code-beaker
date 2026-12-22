@@ -15,7 +15,7 @@ namespace CodeBeaker.Integration.Tests;
 /// <summary>
 /// Session JSON-RPC 통합 테스트
 /// </summary>
-public sealed class SessionJsonRpcTests : IDisposable
+public sealed class SessionJsonRpcTests
 {
     private readonly SessionManager _sessionManager;
     private readonly JsonRpcRouter _router;
@@ -379,10 +379,5 @@ public sealed class SessionJsonRpcTests : IDisposable
         });
 
         return mock;
-    }
-
-    public void Dispose()
-    {
-        _sessionManager.Dispose();
     }
 }

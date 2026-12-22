@@ -19,7 +19,7 @@ namespace CodeBeaker.Integration.Tests;
 /// 재연결은 저장된 세션의 식별자만으로 이뤄지므로, 그 식별자가 실제 컨테이너를
 /// 가리키지 않으면 이 시나리오는 조용히 실패한다.
 /// </summary>
-public sealed class SessionReconnectionLiveTests : IDisposable
+public sealed class SessionReconnectionLiveTests
 {
     private readonly InMemorySessionStore _sharedStore = new();
     private readonly SessionManager _creator;
@@ -111,11 +111,5 @@ public sealed class SessionReconnectionLiveTests : IDisposable
         // 잔해도 정리됐다 — 기록이 사라진 뒤에도 컨테이너만 남는 일이 없어야 한다.
         await Assert.ThrowsAsync<DockerContainerNotFoundException>(
             () => docker.Containers.InspectContainerAsync(containerId));
-    }
-
-    public void Dispose()
-    {
-        _creator.Dispose();
-        _other.Dispose();
     }
 }

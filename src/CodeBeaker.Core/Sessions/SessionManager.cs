@@ -1,23 +1,18 @@
 using System.Collections.Concurrent;
-using CodeBeaker.Commands;
 using CodeBeaker.Commands.Models;
 using CodeBeaker.Core.Interfaces;
 using CodeBeaker.Core.Models;
 using CodeBeaker.Core.Runtime;
-using Docker.DotNet;
-using Docker.DotNet.Models;
 
 namespace CodeBeaker.Core.Sessions;
 
 /// <summary>
 /// 세션 관리자 (Multi-Runtime 지원 + 분산 스토리지)
 /// </summary>
-public sealed class SessionManager : ISessionManager, IDisposable
+public sealed class SessionManager : ISessionManager
 {
     private readonly ISessionStore _sessionStore;
     private readonly ConcurrentDictionary<string, IExecutionEnvironment> _activeEnvironments = new();
-    private readonly DockerClient _docker;
-    private readonly CommandExecutor _commandExecutor;
     private readonly RuntimeSelector _runtimeSelector;
 
     public SessionManager(
@@ -25,11 +20,6 @@ public sealed class SessionManager : ISessionManager, IDisposable
         IEnumerable<IExecutionRuntime> runtimes)
     {
         _sessionStore = sessionStore ?? throw new ArgumentNullException(nameof(sessionStore));
-
-        // No endpoint is set on purpose: the builder then resolves one the way the docker CLI does
-        // (DOCKER_HOST, the active context, the platform default).
-        _docker = new DockerClientBuilder().Build();
-        _commandExecutor = new CommandExecutor(_docker);
         _runtimeSelector = new RuntimeSelector(runtimes);
     }
 
@@ -321,26 +311,10 @@ public sealed class SessionManager : ISessionManager, IDisposable
 
         try
         {
-            if (session.RuntimeType == Interfaces.RuntimeType.Docker)
+            // The runtime that opened the environment knows everything that belongs to it.
+            if (session.Environment != null)
             {
-                // Docker: 컨테이너 정리
-                await _docker.Containers.StopContainerAsync(
-                    session.EnvironmentId,
-                    new ContainerStopParameters { WaitBeforeKillSeconds = 5 },
-                    cancellationToken);
-
-                await _docker.Containers.RemoveContainerAsync(
-                    session.EnvironmentId,
-                    new ContainerRemoveParameters { Force = true },
-                    cancellationToken);
-            }
-            else
-            {
-                // 다른 Runtime: IExecutionEnvironment.DisposeAsync 사용
-                if (session.Environment != null)
-                {
-                    await session.Environment.DisposeAsync();
-                }
+                await session.Environment.DisposeAsync();
             }
 
             session.State = SessionState.Closed;
@@ -445,10 +419,5 @@ public sealed class SessionManager : ISessionManager, IDisposable
             // 리소스 조회 실패 시 null 반환
             return null;
         }
-    }
-
-    public void Dispose()
-    {
-        _docker?.Dispose();
     }
 }

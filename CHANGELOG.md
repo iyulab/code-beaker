@@ -12,6 +12,9 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ### Changed
 
+- **`SessionManager` is no longer `IDisposable`.** It held a Docker client of its
+  own to close Docker sessions; now the runtime that opened a session closes it.
+
 - **The C# image is built on the .NET 11 SDK** and carries the .NET 10 runtime and
   reference packs beside it, so projects targeting `net11.0` build and `net10.0`
   projects still run on .NET 10. The C# entry of `language.list` and

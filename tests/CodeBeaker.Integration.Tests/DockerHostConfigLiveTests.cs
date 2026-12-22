@@ -115,7 +115,6 @@ public sealed class DockerHostConfigLiveTests : IDisposable
 
     public void Dispose()
     {
-        _sessionManager.Dispose();
         _docker.Dispose();
     }
 }
