@@ -60,6 +60,21 @@ public sealed class DockerCodeCommandsLiveTests
         Assert.Equal(expected, Assert.IsType<ShellCommandOutput>(run.Result).Stdout.Trim());
     }
 
+    /// <summary>
+    /// Output arrives in pieces that end anywhere, inside a character too.
+    /// </summary>
+    [Fact]
+    public async Task OutputOfAnyLength_KeepsEveryCharacter()
+    {
+        await using var environment = await OpenAsync("python");
+        var text = "a" + string.Concat(Enumerable.Repeat("한글🙂", 20_000));
+        await environment.ExecuteAsync(new WriteFileCommand { Path = "long.txt", Content = text }, TestContext.Current.CancellationToken);
+
+        var read = await environment.ExecuteAsync(new ReadFileCommand { Path = "long.txt" }, TestContext.Current.CancellationToken);
+
+        Assert.True(text == Assert.IsType<ReadFileOutput>(read.Result).Content, "The text came back changed.");
+    }
+
     [Fact]
     public async Task ListFiles_ByName_FindsFilesInSubdirectories()
     {

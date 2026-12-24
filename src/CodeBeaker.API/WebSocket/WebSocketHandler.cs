@@ -30,7 +30,7 @@ public sealed class WebSocketHandler
 
         var transport = new WebSocketJsonRpcTransport(webSocket);
         var buffer = new byte[1024 * 4]; // 4KB buffer
-        var messageBuilder = new StringBuilder();
+        using var received = new MemoryStream();
 
         try
         {
@@ -53,14 +53,14 @@ public sealed class WebSocketHandler
 
                 if (result.MessageType == WebSocketMessageType.Text)
                 {
-                    var chunk = Encoding.UTF8.GetString(buffer, 0, result.Count);
-                    messageBuilder.Append(chunk);
+                    received.Write(buffer, 0, result.Count);
 
                     // Process complete messages (newline-delimited)
                     if (result.EndOfMessage)
                     {
-                        var message = messageBuilder.ToString();
-                        messageBuilder.Clear();
+                        // Decoded only when it is whole: a piece can end in the middle of a character.
+                        var message = Encoding.UTF8.GetString(received.GetBuffer(), 0, (int)received.Length);
+                        received.SetLength(0);
 
                         // Process each line as separate JSON-RPC message
                         var lines = message.Split('\n', StringSplitOptions.RemoveEmptyEntries);

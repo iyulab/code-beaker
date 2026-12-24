@@ -76,6 +76,10 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ### Fixed
 
+- **Output of a Docker session longer than 4 KB lost characters outside ASCII** where a piece of
+  the stream ended inside one: Korean, Japanese or emoji text came back with replacement
+  characters in it, from `shell`, `execute` and `read_file` alike. So did a request to the API
+  server longer than that.
 - `list_files` with a `pattern` left out every match that was not at the top, and failed in
   images whose `find` is not GNU's, such as the Go one.
 - `apply_patch` reported success without writing when the patch removed the file's whole
