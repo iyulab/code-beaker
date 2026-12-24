@@ -316,6 +316,7 @@ public sealed class SessionJsonRpcTests
     [Theory]
     [InlineData("session.create", """{"language":"python","memoryLimit":128}""", "memoryLimit")]
     [InlineData("session.create", """{"language":"python","security":{"executionPerMinute":5}}""", "executionPerMinute")]
+    [InlineData("session.create", """{"language":"python","security":{"blockedPathPatterns":["("]}}""", "(")]
     [InlineData("session.execute", """{"sessionId":"s","command":{"type":"list_files","max_depth":1}}""", "max_depth")]
     public async Task ARequestTheServerDoesNotUnderstand_IsRefusedAsInvalidParams(string method, string parameters, string named)
     {

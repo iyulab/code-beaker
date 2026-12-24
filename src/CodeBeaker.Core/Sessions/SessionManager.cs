@@ -4,6 +4,8 @@ using CodeBeaker.Core.Interfaces;
 using CodeBeaker.Core.Models;
 using CodeBeaker.Core.Runtime;
 using CodeBeaker.Core.Security;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace CodeBeaker.Core.Sessions;
 
@@ -15,11 +17,16 @@ public sealed class SessionManager : ISessionManager
     private readonly ISessionStore _sessionStore;
     private readonly ConcurrentDictionary<string, IExecutionEnvironment> _activeEnvironments = new();
     private readonly RuntimeSelector _runtimeSelector;
+    private readonly ILoggerFactory _loggers;
 
+    /// <param name="loggers">Where refusals and, for a session that asks for it, the record of its
+    /// commands are written.</param>
     public SessionManager(
         ISessionStore sessionStore,
-        IEnumerable<IExecutionRuntime> runtimes)
+        IEnumerable<IExecutionRuntime> runtimes,
+        ILoggerFactory? loggers = null)
     {
+        _loggers = loggers ?? NullLoggerFactory.Instance;
         _sessionStore = sessionStore ?? throw new ArgumentNullException(nameof(sessionStore));
         _runtimeSelector = new RuntimeSelector(runtimes);
     }
@@ -31,6 +38,8 @@ public sealed class SessionManager : ISessionManager
         SessionConfig config,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(config.Security);
+        InputValidator.ValidateConfig(config.Security);
         var sessionId = Guid.NewGuid().ToString("N");
 
         // 분산 락 획득
@@ -85,7 +94,7 @@ public sealed class SessionManager : ISessionManager
         var runtimeConfig = BuildRuntimeConfig(config, sessionId);
 
         // 3. 실행 환경 생성
-        var environment = await runtime.CreateEnvironmentAsync(runtimeConfig, cancellationToken);
+        var environment = Secure(await runtime.CreateEnvironmentAsync(runtimeConfig, cancellationToken), config, runtimeConfig, sessionId);
 
         // 4. Session 생성
         var session = new Session
@@ -201,10 +210,30 @@ public sealed class SessionManager : ISessionManager
         // 예외를 삼키지 않는다. null 은 "확실히 없다"만 뜻하고, 확인 자체가 불가능한
         // 사정은 호출자가 상태를 바꾸지 않도록 예외로 전달돼야 한다
         // (<see cref="IReconnectableRuntime.ReconnectEnvironmentAsync"/> 계약).
-        return await reconnectable.ReconnectEnvironmentAsync(
-            session.EnvironmentId,
-            BuildRuntimeConfig(session.Config, session.SessionId),
-            cancellationToken);
+        var runtimeConfig = BuildRuntimeConfig(session.Config, session.SessionId);
+        var environment = await reconnectable.ReconnectEnvironmentAsync(
+            session.EnvironmentId, runtimeConfig, cancellationToken);
+
+        return environment is null ? null : Secure(environment, session.Config, runtimeConfig, session.SessionId);
+    }
+
+    /// <summary>
+    /// The environment with the session's security settings in force. A new one and a reconnected one
+    /// both pass here, so no session runs without them.
+    /// </summary>
+    private SecurityEnhancedEnvironment Secure(
+        IExecutionEnvironment environment, SessionConfig config, RuntimeConfig runtimeConfig, string sessionId)
+    {
+        var audit = new AuditLogger(_loggers.CreateLogger<AuditLogger>(), config.Security);
+        return new SecurityEnhancedEnvironment(
+            environment,
+            config.Security,
+            new RateLimiter(config.Security, audit),
+            audit,
+            _loggers.CreateLogger<SecurityEnhancedEnvironment>(),
+            // A container has its own files; there the workspace is where the runtime mounts it.
+            environment.RuntimeType == RuntimeType.Docker ? WorkspacePath.Virtual : runtimeConfig.WorkspaceDirectory,
+            sessionId: sessionId);
     }
 
     /// <summary>
@@ -272,6 +301,11 @@ public sealed class SessionManager : ISessionManager
         if (session.Environment == null)
         {
             throw new InvalidOperationException($"Session environment is null: {sessionId}");
+        }
+
+        if (InputValidator.ValidateSessionLimits(session, session.Config.Security) is { IsValid: false } limit)
+        {
+            return CommandResult.Fail(limit.ErrorMessage!);
         }
 
         // 2. 활동 업데이트 (분산 스토리지)

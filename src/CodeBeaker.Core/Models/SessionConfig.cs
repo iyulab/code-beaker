@@ -49,12 +49,6 @@ public sealed class SessionConfig
     public int MaxLifetimeMinutes { get; set; } = 120;
 
     /// <summary>
-    /// 파일시스템 영속화 여부
-    /// </summary>
-    [JsonPropertyName("persistFilesystem")]
-    public bool PersistFilesystem { get; set; } = true;
-
-    /// <summary>
     /// 메모리 제한 (MB)
     /// </summary>
     [JsonPropertyName("memoryLimitMB")]

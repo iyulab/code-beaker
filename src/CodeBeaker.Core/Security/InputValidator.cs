@@ -5,7 +5,6 @@ namespace CodeBeaker.Core.Security;
 
 /// <summary>
 /// Input validation and sanitization utility
-/// Phase 11: Production Hardening
 /// </summary>
 public static class InputValidator
 {
@@ -27,16 +26,9 @@ public static class InputValidator
         // Check for dangerous patterns in code
         foreach (var pattern in config.BlockedCommandPatterns)
         {
-            try
+            if (Matches(code, pattern))
             {
-                if (Regex.IsMatch(code, pattern, RegexOptions.IgnoreCase))
-                {
-                    return ValidationResult.Fail($"Code contains blocked pattern: {pattern}");
-                }
-            }
-            catch
-            {
-                // Invalid regex pattern in config, skip
+                return ValidationResult.Fail($"Code contains blocked pattern: {pattern}");
             }
         }
 
@@ -82,16 +74,9 @@ public static class InputValidator
         // Check blocked path patterns
         foreach (var pattern in config.BlockedPathPatterns)
         {
-            try
+            if (Matches(path, pattern))
             {
-                if (Regex.IsMatch(path, pattern, RegexOptions.IgnoreCase))
-                {
-                    return ValidationResult.Fail($"File path matches blocked pattern: {pattern}");
-                }
-            }
-            catch
-            {
-                // Invalid regex pattern in config, skip
+                return ValidationResult.Fail($"File path matches blocked pattern: {pattern}");
             }
         }
 
@@ -125,16 +110,9 @@ public static class InputValidator
         // Check for dangerous command patterns
         foreach (var pattern in config.BlockedCommandPatterns)
         {
-            try
+            if (Matches(command, pattern))
             {
-                if (Regex.IsMatch(command, pattern, RegexOptions.IgnoreCase))
-                {
-                    return ValidationResult.Fail($"Shell command contains blocked pattern: {pattern}");
-                }
-            }
-            catch
-            {
-                // Invalid regex pattern in config, skip
+                return ValidationResult.Fail($"Shell command contains blocked pattern: {pattern}");
             }
         }
 
@@ -185,14 +163,55 @@ public static class InputValidator
             return output;
         }
 
-        if (output.Length > config.MaxOutputLength)
+        if (config.MaxOutputLength is { } limit && output.Length > limit)
         {
-            var truncatedLength = config.MaxOutputLength - 100;
-            return output.Substring(0, truncatedLength) +
-                   $"\n\n[Output truncated: {output.Length} chars total, showing first {truncatedLength}]";
+            return output[..limit] +
+                   $"\n\n[Output truncated: {output.Length} chars total, showing first {limit}]";
         }
 
         return output;
+    }
+
+    /// <summary>
+    /// A pattern that takes too long to decide counts as matched: the settings are there to refuse,
+    /// and letting the command through would leave the caller believing they did.
+    /// </summary>
+    private static bool Matches(string text, string pattern)
+    {
+        try
+        {
+            return Regex.IsMatch(text, pattern, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return true;
+        }
+    }
+
+    /// <summary>
+    /// Refuses settings that cannot be applied, before a session is opened with them.
+    /// </summary>
+    /// <exception cref="ArgumentException">A pattern is not a regular expression, or a limit is negative.</exception>
+    public static void ValidateConfig(SecurityConfig config)
+    {
+        foreach (var pattern in config.BlockedPathPatterns.Concat(config.BlockedCommandPatterns))
+        {
+            _ = new Regex(pattern);
+        }
+
+        foreach (var (name, limit) in new[]
+        {
+            (nameof(config.MaxCodeLength), config.MaxCodeLength),
+            (nameof(config.MaxOutputLength), config.MaxOutputLength),
+            (nameof(config.ExecutionsPerMinute), config.ExecutionsPerMinute),
+            (nameof(config.MaxExecutionsPerSession), config.MaxExecutionsPerSession),
+        })
+        {
+            if (limit < 0)
+            {
+                throw new ArgumentException($"{name} cannot be negative; leave it out for no limit.");
+            }
+        }
     }
 
     /// <summary>

@@ -139,7 +139,6 @@ public sealed class SecurityAttackSimulationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableRateLimiting = true,
             ExecutionsPerMinute = 5
         };
         var secureEnv = CreateSecureEnvironment(config);
@@ -167,7 +166,6 @@ public sealed class SecurityAttackSimulationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
             MaxOutputLength = 1000
         };
 
@@ -200,7 +198,6 @@ public sealed class SecurityAttackSimulationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
             MaxCodeLength = 10_000
         };
         var secureEnv = CreateSecureEnvironment(config);
@@ -272,7 +269,6 @@ public sealed class SecurityAttackSimulationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
             SandboxRestrictFilesystem = true
         };
         var secureEnv = CreateSecureEnvironment(config);
@@ -298,7 +294,6 @@ public sealed class SecurityAttackSimulationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
             SandboxDisableShellCommands = true
         };
         var secureEnv = CreateSecureEnvironment(config);
@@ -327,11 +322,10 @@ public sealed class SecurityAttackSimulationTests
         // Arrange - Strict security
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
-            EnableRateLimiting = true,
             ExecutionsPerMinute = 10,
             SandboxRestrictFilesystem = true,
-            SandboxDisableShellCommands = true
+            SandboxDisableShellCommands = true,
+            BlockedCommandPatterns = [.. SecurityConfig.DestructiveCommandPatterns]
         };
         var secureEnv = CreateSecureEnvironment(config);
 
@@ -365,8 +359,8 @@ public sealed class SecurityAttackSimulationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
-            EnableAuditLogging = true
+            EnableAuditLogging = true,
+            BlockedCommandPatterns = [.. SecurityConfig.DestructiveCommandPatterns]
         };
         var mockEnv = CreateMockEnvironment();
         var rateLimiter = new RateLimiter(config);
@@ -396,9 +390,8 @@ public sealed class SecurityAttackSimulationTests
     {
         config ??= new SecurityConfig
         {
-            EnableInputValidation = true,
-            EnableRateLimiting = true,
             EnableAuditLogging = true,
+            BlockedCommandPatterns = [.. SecurityConfig.DestructiveCommandPatterns],
             SandboxRestrictFilesystem = true
         };
 

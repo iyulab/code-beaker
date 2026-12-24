@@ -1,3 +1,5 @@
+using CodeBeaker.Core.Models;
+
 namespace CodeBeaker.Core.Interfaces;
 
 /// <summary>
@@ -94,7 +96,11 @@ public sealed class SessionConfigData
     public string? DockerImage { get; set; }
     public int IdleTimeoutMinutes { get; set; } = 30;
     public int MaxLifetimeMinutes { get; set; } = 120;
-    public bool PersistFilesystem { get; set; } = true;
     public long? MemoryLimitMB { get; set; }
     public long? CpuShares { get; set; }
+
+    /// <summary>
+    /// 세션의 보안 설정. 다른 인스턴스가 세션을 이어받아도 같은 설정이 걸리도록 함께 저장한다.
+    /// </summary>
+    public SecurityConfig Security { get; set; } = new();
 }

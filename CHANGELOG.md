@@ -56,6 +56,17 @@ in minor releases, and this file is where a consumer finds out about them.
   a misspelt limit no longer passes for one that is set. Whatever else is wrong with the
   parameters is answered with the same code instead of an internal error.
 - An internal error of the API server no longer sends its stack trace to the client.
+- **The `security` settings of a session are in force.** Apart from the sandbox switches the
+  runtimes read, they were accepted and did nothing: no pattern was matched, no rate counted
+  and no output cut. Now every command passes them, on whichever instance the session
+  runs. Because they bind, the defaults hold back no ordinary work: patterns, file
+  extensions and limits are empty until set, and the audit log is off, since its
+  entries hold commands with their arguments. `SecurityConfig.DestructiveCommandPatterns` is a starting
+  list for `blockedCommandPatterns`. A pattern that is not a regular expression refuses the
+  session.
+- `executionsPerMinute`, `maxExecutionsPerSession`, `maxCodeLength` and `maxOutputLength` are
+  nullable, and null, the default, sets no limit. A file longer than `maxOutputLength` is
+  refused instead of cut.
 - `docker-compose.yml` starts the API server: the Dockerfile it named was missing. It
   publishes the port on `127.0.0.1` only, because the server has no authentication of
   its own and holds the Docker socket.
@@ -80,6 +91,9 @@ in minor releases, and this file is where a consumer finds out about them.
 
 - The Helm chart and the Kubernetes manifests. They deployed a worker that no longer
   exists and images that were never published.
+- Settings that nothing read: `persistFilesystem` of a session and
+  `enableInputValidation`, `enableRateLimiting`, `maxConcurrentSessions`, `enableSandbox`
+  and `auditLogRetentionDays` of its `security`.
 
 ## [0.5.0]
 

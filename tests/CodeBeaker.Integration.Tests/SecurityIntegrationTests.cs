@@ -22,7 +22,6 @@ public sealed class SecurityIntegrationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableRateLimiting = true,
             ExecutionsPerMinute = 3
         };
 
@@ -56,7 +55,7 @@ public sealed class SecurityIntegrationTests
     public async Task SecurityEnhancedEnvironment_ShouldBlockDangerousCode()
     {
         // Arrange
-        var config = new SecurityConfig { EnableInputValidation = true };
+        var config = Guarded();
         var mockEnv = CreateMockEnvironment();
         var rateLimiter = new RateLimiter(config);
         var auditLogger = CreateAuditLogger(config);
@@ -86,7 +85,6 @@ public sealed class SecurityIntegrationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
             SandboxRestrictFilesystem = true
         };
         var mockEnv = CreateMockEnvironment();
@@ -113,11 +111,7 @@ public sealed class SecurityIntegrationTests
     public async Task SecurityEnhancedEnvironment_ShouldAllowValidOperations()
     {
         // Arrange
-        var config = new SecurityConfig
-        {
-            EnableInputValidation = true,
-            EnableRateLimiting = true
-        };
+        var config = new SecurityConfig { EnableAuditLogging = true };
         var mockEnv = CreateMockEnvironment();
         var rateLimiter = new RateLimiter(config);
         var auditLogger = CreateAuditLogger(config);
@@ -146,7 +140,6 @@ public sealed class SecurityIntegrationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
             MaxOutputLength = 100
         };
 
@@ -179,7 +172,6 @@ public sealed class SecurityIntegrationTests
         // back; a command that failed can print just as much as one that succeeded.
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
             MaxOutputLength = 150
         };
 
@@ -215,7 +207,6 @@ public sealed class SecurityIntegrationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
             SandboxRestrictFilesystem = true,
             AllowedFileExtensions = new List<string> { ".js", ".txt" }
         };
@@ -245,7 +236,7 @@ public sealed class SecurityIntegrationTests
     public async Task SecurityEnhancedEnvironment_ShouldBlockPackageInjection()
     {
         // Arrange
-        var config = new SecurityConfig { EnableInputValidation = true };
+        var config = Guarded();
         var mockEnv = CreateMockEnvironment();
         var rateLimiter = new RateLimiter(config);
         var auditLogger = CreateAuditLogger(config);
@@ -273,7 +264,6 @@ public sealed class SecurityIntegrationTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableInputValidation = true,
             SandboxDisableShellCommands = true
         };
         var mockEnv = CreateMockEnvironment();
@@ -305,7 +295,6 @@ public sealed class SecurityIntegrationTests
         var config = new SecurityConfig
         {
             EnableAuditLogging = true,
-            EnableInputValidation = true
         };
         var mockEnv = CreateMockEnvironment();
         var rateLimiter = new RateLimiter(config);
@@ -379,6 +368,9 @@ public sealed class SecurityIntegrationTests
 
         return mock;
     }
+
+    private static SecurityConfig Guarded() =>
+        new() { EnableAuditLogging = true, BlockedCommandPatterns = [.. SecurityConfig.DestructiveCommandPatterns] };
 
     private AuditLogger CreateAuditLogger(SecurityConfig config)
     {

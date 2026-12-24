@@ -14,7 +14,14 @@ public sealed class InputValidatorTests
 
     public InputValidatorTests()
     {
-        _defaultConfig = new SecurityConfig();
+        _defaultConfig = new SecurityConfig
+        {
+            BlockedCommandPatterns = [.. SecurityConfig.DestructiveCommandPatterns],
+            AllowedFileExtensions = [".js", ".py", ".txt"],
+            MaxExecutionsPerSession = 1000,
+            MaxCodeLength = 1000,
+            MaxOutputLength = 1000
+        };
     }
 
     #region Code Validation Tests
@@ -37,7 +44,7 @@ public sealed class InputValidatorTests
     public void ValidateCode_ShouldFail_WhenCodeExceedsMaxLength()
     {
         // Arrange
-        var code = new string('a', _defaultConfig.MaxCodeLength + 1);
+        var code = new string('a', _defaultConfig.MaxCodeLength!.Value + 1);
 
         // Act
         var result = InputValidator.ValidateCode(code, _defaultConfig);
@@ -379,7 +386,7 @@ public sealed class InputValidatorTests
     public void SanitizeOutput_ShouldTruncate_WhenExceedsLimit()
     {
         // Arrange
-        var output = new string('a', _defaultConfig.MaxOutputLength + 1000);
+        var output = new string('a', _defaultConfig.MaxOutputLength!.Value + 1000);
 
         // Act
         var result = InputValidator.SanitizeOutput(output, _defaultConfig);
@@ -427,7 +434,7 @@ public sealed class InputValidatorTests
         var session = new Session
         {
             SessionId = "test-session",
-            ExecutionCount = _defaultConfig.MaxExecutionsPerSession
+            ExecutionCount = 1000
         };
 
         // Act

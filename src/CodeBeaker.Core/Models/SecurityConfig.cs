@@ -3,102 +3,79 @@ using System.Text.Json.Serialization;
 namespace CodeBeaker.Core.Models;
 
 /// <summary>
-/// Security configuration for production hardening
-/// Phase 11: Production Hardening
+/// What a session refuses, bounds and records. Whoever opens the session sets it, and every command
+/// of the session goes through it.
 /// </summary>
+/// <remarks>
+/// This is not what isolates a session: a shell command can do whatever the runtime lets it, and a
+/// pattern is easily written around. The Docker runtime's container is the boundary; these settings
+/// catch mistakes and runaway callers inside it.
+/// </remarks>
 public sealed class SecurityConfig
 {
     /// <summary>
-    /// Enable input validation and sanitization
+    /// Patterns for <see cref="BlockedCommandPatterns"/> that catch the usual ways to wreck a machine
+    /// by mistake. Not used unless asked for: they also match harmless commands.
     /// </summary>
-    [JsonPropertyName("enableInputValidation")]
-    public bool EnableInputValidation { get; set; } = true;
+    public static IReadOnlyList<string> DestructiveCommandPatterns { get; } =
+    [
+        @"rm\s+-rf\s+\/",
+        @"dd\s+if=",
+        @"mkfs\.",
+        @"\S+\s*\(\)\s*\{[^}]*\|[^}]*&[^}]*\}\s*;", // A fork bomb, whatever the function is called
+        @"sudo\s+",
+        @"su\s+",
+    ];
 
     /// <summary>
-    /// Enable rate limiting
-    /// </summary>
-    [JsonPropertyName("enableRateLimiting")]
-    public bool EnableRateLimiting { get; set; } = true;
-
-    /// <summary>
-    /// Enable audit logging
+    /// Write every command and every refusal to the log. Off by default: the entries hold the
+    /// commands with their arguments, which can hold secrets.
     /// </summary>
     [JsonPropertyName("enableAuditLogging")]
-    public bool EnableAuditLogging { get; set; } = true;
+    public bool EnableAuditLogging { get; set; }
 
     /// <summary>
-    /// Maximum code length (characters)
+    /// Longest code an <c>execute</c> command may hold (characters); <see langword="null"/> sets no limit
     /// </summary>
     [JsonPropertyName("maxCodeLength")]
-    public int MaxCodeLength { get; set; } = 100_000; // 100KB of code
+    public int? MaxCodeLength { get; set; }
 
     /// <summary>
-    /// Maximum output length (characters)
+    /// How much of a command's output comes back (characters); <see langword="null"/> sets no limit.
+    /// Longer output is cut and says so. A file read is refused instead: half of one is not the file.
     /// </summary>
     [JsonPropertyName("maxOutputLength")]
-    public int MaxOutputLength { get; set; } = 1_000_000; // 1MB output
+    public int? MaxOutputLength { get; set; }
 
     /// <summary>
-    /// Allowed file extensions for file operations
+    /// Extensions a file named in a command may have, such as ".py"; empty allows every one
     /// </summary>
     [JsonPropertyName("allowedFileExtensions")]
-    public List<string> AllowedFileExtensions { get; set; } = new()
-    {
-        ".py", ".js", ".ts", ".txt", ".json", ".yaml", ".yml", ".md",
-        ".html", ".css", ".jsx", ".tsx", ".sh", ".bash"
-    };
+    public List<string> AllowedFileExtensions { get; set; } = [];
 
     /// <summary>
-    /// Blocked path patterns (regex)
+    /// Patterns (regex) of full paths no command may name, on top of <see cref="SandboxRestrictFilesystem"/>
     /// </summary>
     [JsonPropertyName("blockedPathPatterns")]
-    public List<string> BlockedPathPatterns { get; set; } = new()
-    {
-        @"\.\.\/", // Prevent directory traversal
-        @"^\/etc", // System directories
-        @"^\/sys",
-        @"^\/proc",
-        @"^C:\\Windows", // Windows system directories
-        @"^C:\\Program Files"
-    };
+    public List<string> BlockedPathPatterns { get; set; } = [];
 
     /// <summary>
-    /// Blocked command patterns (regex) for shell commands
+    /// Patterns (regex) that refuse a shell command, or code to run, that contains one
     /// </summary>
     [JsonPropertyName("blockedCommandPatterns")]
-    public List<string> BlockedCommandPatterns { get; set; } = new()
-    {
-        @"rm\s+-rf\s+\/", // Dangerous rm commands
-        @"dd\s+if=", // Disk operations
-        @"mkfs\.", // Format commands
-        @"\S+\s*\(\)\s*\{[^}]*\|[^}]*&[^}]*\}\s*;", // Shell fork bomb shape (any identifier, not just "fork" or ":")
-        @"sudo\s+", // Privilege escalation
-        @"su\s+", // User switching
-    };
+    public List<string> BlockedCommandPatterns { get; set; } = [];
 
     /// <summary>
-    /// Maximum concurrent sessions per user/IP
-    /// </summary>
-    [JsonPropertyName("maxConcurrentSessions")]
-    public int MaxConcurrentSessions { get; set; } = 10;
-
-    /// <summary>
-    /// Maximum executions per session
+    /// How many commands the session may run in all; <see langword="null"/> sets no limit
     /// </summary>
     [JsonPropertyName("maxExecutionsPerSession")]
-    public int MaxExecutionsPerSession { get; set; } = 1000;
+    public int? MaxExecutionsPerSession { get; set; }
 
     /// <summary>
-    /// Rate limit: executions per minute
+    /// How many commands the session may run in a minute; <see langword="null"/> sets no limit
     /// </summary>
     [JsonPropertyName("executionsPerMinute")]
-    public int ExecutionsPerMinute { get; set; } = 60;
-
-    /// <summary>
-    /// Enable sandbox mode (stricter restrictions)
-    /// </summary>
-    [JsonPropertyName("enableSandbox")]
-    public bool EnableSandbox { get; set; } = true;
+    public int? ExecutionsPerMinute { get; set; }
 
     /// <summary>
     /// Sandbox: disable network access
@@ -117,10 +94,4 @@ public sealed class SecurityConfig
     /// </summary>
     [JsonPropertyName("sandboxDisableShellCommands")]
     public bool SandboxDisableShellCommands { get; set; } = false;
-
-    /// <summary>
-    /// Audit log retention days
-    /// </summary>
-    [JsonPropertyName("auditLogRetentionDays")]
-    public int AuditLogRetentionDays { get; set; } = 90;
 }

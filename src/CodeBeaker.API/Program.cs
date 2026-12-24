@@ -91,7 +91,7 @@ try
     {
         var sessionStore = sp.GetRequiredService<ISessionStore>();
         var runtimes = sp.GetServices<IExecutionRuntime>();
-        return new SessionManager(sessionStore, runtimes);
+        return new SessionManager(sessionStore, runtimes, sp.GetRequiredService<ILoggerFactory>());
     });
 
     // Phase 7: Command Result Cache (optional)

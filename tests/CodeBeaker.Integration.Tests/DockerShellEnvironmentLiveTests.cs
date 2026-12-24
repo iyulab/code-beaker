@@ -27,7 +27,7 @@ public sealed class DockerShellEnvironmentLiveTests
         var session = await sessions.CreateSessionAsync(new SessionConfig
         {
             Language = "python",
-            Security = new SecurityConfig { EnableSandbox = true, SandboxRestrictFilesystem = true },
+            Security = new SecurityConfig { SandboxRestrictFilesystem = true },
         }, TestContext.Current.CancellationToken);
 
         try

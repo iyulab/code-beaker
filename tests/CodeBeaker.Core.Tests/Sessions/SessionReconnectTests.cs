@@ -103,13 +103,13 @@ public sealed class SessionReconnectTests
     [Fact]
     public async Task ShouldReconnect_WhenTheRuntimeSupportsIt()
     {
-        var environment = Mock.Of<IExecutionEnvironment>();
+        var environment = Mock.Of<IExecutionEnvironment>(e => e.EnvironmentId == "the-same-one");
         var runtime = new ReconnectableFakeRuntime(environment);
         var manager = ManagerWith(runtime);
 
         var result = await manager.ReconstructEnvironmentAsync(SessionWith("container-abc"), CancellationToken.None);
 
-        result.Should().BeSameAs(environment);
+        result!.EnvironmentId.Should().Be("the-same-one");
         runtime.LastEnvironmentId.Should().Be("container-abc");
     }
 
@@ -149,7 +149,7 @@ public sealed class SessionReconnectTests
     [Fact]
     public async Task ShouldReconnect_WhenANonContainerRuntimeSupportsIt()
     {
-        var environment = Mock.Of<IExecutionEnvironment>();
+        var environment = Mock.Of<IExecutionEnvironment>(e => e.EnvironmentId == "the-same-one");
         var runtime = new ReconnectableFakeRuntime(environment, type: RuntimeType.Deno);
         var manager = ManagerWith(runtime);
 
@@ -157,7 +157,7 @@ public sealed class SessionReconnectTests
             SessionWith("env-abc", runtimeType: RuntimeType.Deno),
             CancellationToken.None);
 
-        result.Should().BeSameAs(environment);
+        result!.EnvironmentId.Should().Be("the-same-one");
         runtime.LastEnvironmentId.Should().Be("env-abc");
     }
 

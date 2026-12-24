@@ -15,7 +15,7 @@ public sealed class RateLimiterTests
     public void CheckRateLimit_ShouldAllow_WhenRateLimitingDisabled()
     {
         // Arrange
-        var config = new SecurityConfig { EnableRateLimiting = false };
+        var config = new SecurityConfig();
         var rateLimiter = new RateLimiter(config);
 
         // Act
@@ -150,7 +150,7 @@ public sealed class RateLimiterTests
     public void GetActiveRateLimits_ShouldReturnAllSessions()
     {
         // Arrange
-        var config = new SecurityConfig();
+        var config = new SecurityConfig { ExecutionsPerMinute = 10 };
         var rateLimiter = new RateLimiter(config);
         rateLimiter.CheckRateLimit("session-1");
         rateLimiter.CheckRateLimit("session-2");
@@ -336,7 +336,6 @@ public sealed class RateLimiterTests
         // Arrange
         var config = new SecurityConfig
         {
-            EnableRateLimiting = true,
             EnableAuditLogging = true,
             ExecutionsPerMinute = 1
         };

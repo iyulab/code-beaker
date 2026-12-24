@@ -60,9 +60,9 @@ public static class SessionMapper
             DockerImage = config.DockerImage,
             IdleTimeoutMinutes = config.IdleTimeoutMinutes,
             MaxLifetimeMinutes = config.MaxLifetimeMinutes,
-            PersistFilesystem = config.PersistFilesystem,
             MemoryLimitMB = config.MemoryLimitMB,
-            CpuShares = config.CpuShares
+            CpuShares = config.CpuShares,
+            Security = config.Security
         };
     }
 
@@ -80,9 +80,9 @@ public static class SessionMapper
             DockerImage = data.DockerImage,
             IdleTimeoutMinutes = data.IdleTimeoutMinutes,
             MaxLifetimeMinutes = data.MaxLifetimeMinutes,
-            PersistFilesystem = data.PersistFilesystem,
             MemoryLimitMB = data.MemoryLimitMB,
-            CpuShares = data.CpuShares
+            CpuShares = data.CpuShares,
+            Security = data.Security
         };
     }
 

@@ -24,7 +24,7 @@ public sealed class RateLimiter
     /// </summary>
     public RateLimitResult CheckRateLimit(string sessionId, string? userId = null)
     {
-        if (!_config.EnableRateLimiting)
+        if (_config.ExecutionsPerMinute is not { } perMinute)
         {
             return RateLimitResult.Allow();
         }
@@ -33,7 +33,7 @@ public sealed class RateLimiter
         var state = _rateLimits.GetOrAdd(identifier, _ => new RateLimitState
         {
             Identifier = identifier,
-            MaxExecutions = _config.ExecutionsPerMinute,
+            MaxExecutions = perMinute,
             WindowDurationMinutes = 1
         });
 
