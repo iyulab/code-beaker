@@ -23,6 +23,9 @@ in minor releases, and this file is where a consumer finds out about them.
 - `docker-compose.yml` starts the API server: the Dockerfile it named was missing. It
   publishes the port on `127.0.0.1` only, because the server has no authentication of
   its own and holds the Docker socket.
+- **`RedisSessionStore` no longer closes the connection it was given**, and is no
+  longer `IAsyncDisposable`. Whoever creates the multiplexer disposes it, so it can be
+  shared.
 
 ### Fixed
 

@@ -5,9 +5,9 @@ using StackExchange.Redis;
 namespace CodeBeaker.Core.Storage;
 
 /// <summary>
-/// Redis 기반 분산 세션 스토리지 (수평 확장 지원)
+/// Redis 기반 분산 세션 스토리지 (수평 확장 지원). 받은 연결은 닫지 않는다 — 만든 쪽의 것이고, 다른 곳과 함께 쓸 수 있다.
 /// </summary>
-public sealed class RedisSessionStore : ISessionStore, IAsyncDisposable
+public sealed class RedisSessionStore : ISessionStore
 {
     private readonly IConnectionMultiplexer _redis;
     private readonly IDatabase _db;
@@ -136,12 +136,6 @@ public sealed class RedisSessionStore : ISessionStore, IAsyncDisposable
         }
 
         return null; // 락 획득 실패
-    }
-
-    public async ValueTask DisposeAsync()
-    {
-        await _redis.CloseAsync();
-        _redis.Dispose();
     }
 
     /// <summary>
