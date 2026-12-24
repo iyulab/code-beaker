@@ -103,6 +103,19 @@ public sealed class RedisSessionStoreLiveTests : IClassFixture<RedisContainerFix
     }
 
     [Fact]
+    public async Task ListSessions_WhileALockIsHeld_DoesNotTakeTheLockForASession()
+    {
+        SkipIfUnavailable();
+        var store = NewStore($"live:{Guid.NewGuid():N}:");
+        await store.SaveSessionAsync(NewSession("a"), TestContext.Current.CancellationToken);
+
+        await using var held = await store.AcquireLockAsync("session:create", TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+
+        Assert.NotNull(held);
+        Assert.Equal("a", Assert.Single(await store.ListSessionsAsync(TestContext.Current.CancellationToken)).SessionId);
+    }
+
+    [Fact]
     public async Task RemoveAndExists_AgreeWithTheServer()
     {
         SkipIfUnavailable();
@@ -149,7 +162,7 @@ public sealed class RedisSessionStoreLiveTests : IClassFixture<RedisContainerFix
         SkipIfUnavailable();
         var prefix = $"live:{Guid.NewGuid():N}:";
         var store = NewStore(prefix);
-        var key = $"{prefix}lock:session-c";
+        var key = $"lock:{prefix}session-c";
 
         var held = await store.AcquireLockAsync("session-c", TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.NotNull(held);

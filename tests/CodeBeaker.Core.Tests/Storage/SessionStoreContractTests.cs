@@ -199,7 +199,7 @@ public class SessionStoreContractTests
 
         var first = await store.AcquireLockAsync("resource", TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
         Assert.NotNull(first);
-        Assert.Contains("codebeaker:session:lock:resource", fake.Values.Keys);
+        Assert.Contains("lock:codebeaker:session:resource", fake.Values.Keys);
 
         // The lock key is taken, so a second acquisition gives up when the timeout elapses.
         var second = await store.AcquireLockAsync("resource", TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
@@ -207,7 +207,7 @@ public class SessionStoreContractTests
 
         // Releasing it hands the lock to the next caller.
         await first!.DisposeAsync();
-        Assert.DoesNotContain("codebeaker:session:lock:resource", fake.Values.Keys);
+        Assert.DoesNotContain("lock:codebeaker:session:resource", fake.Values.Keys);
 
         var third = await store.AcquireLockAsync("resource", TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
         Assert.NotNull(third);

@@ -112,7 +112,8 @@ public sealed class RedisSessionStore : ISessionStore, IAsyncDisposable
         TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {
-        var key = $"{_keyPrefix}lock:{lockKey}";
+        // 세션 키의 접두사로 시작하면 안 된다 — 목록 조회가 그 접두사의 키를 모두 세션으로 읽는다.
+        var key = $"lock:{_keyPrefix}{lockKey}";
         var token = Guid.NewGuid().ToString();
         var expiry = timeout;
 

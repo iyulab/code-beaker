@@ -21,6 +21,12 @@ in minor releases, and this file is where a consumer finds out about them.
   `DefaultMaxProcesses` (`Docker:…` in the API server); a session's own
   `ResourceLimits.MaxProcesses` still wins over the default.
 
+### Fixed
+
+- With Redis as the session store, listing sessions failed while a session was being
+  created: the lock of that creation was read as a session. Expired sessions were not
+  cleaned up and memory limits not enforced in such a moment.
+
 ## [0.5.0]
 
 ### Added
