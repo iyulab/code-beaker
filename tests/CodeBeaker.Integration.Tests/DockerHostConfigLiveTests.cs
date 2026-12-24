@@ -1,3 +1,4 @@
+using CodeBeaker.Commands.Models;
 using CodeBeaker.Core.Interfaces;
 using CodeBeaker.Core.Models;
 using CodeBeaker.Core.Sessions;
@@ -66,6 +67,28 @@ public sealed class DockerHostConfigLiveTests : IDisposable
             });
 
         Assert.Equal("bridge", networkMode);
+    }
+
+    [SkippableFact]
+    public async Task ByDefault_ProcessesHaveNoPrivileges_AndTheirNumberIsBounded()
+    {
+        await SkipIfDockerUnavailableAsync();
+        var session = await _sessionManager.CreateSessionAsync(new SessionConfig { Language = "python", RuntimeType = RuntimeType.Docker });
+        try
+        {
+            var result = await _sessionManager.ExecuteInSessionAsync(session.SessionId, new ExecuteShellCommand
+            {
+                CommandName = "sh",
+                Args = ["-c", "grep -E '^(CapBnd|NoNewPrivs)' /proc/self/status | tr -d ' \\t'; cat /sys/fs/cgroup/pids.max"]
+            });
+
+            Assert.True(result.Success, result.Error);
+            Assert.Equal(["CapBnd:0000000000000000", "NoNewPrivs:1", "4096"], Assert.IsType<ShellCommandOutput>(result.Result).Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries));
+        }
+        finally
+        {
+            await _sessionManager.CloseSessionAsync(session.SessionId);
+        }
     }
 
     [SkippableFact]

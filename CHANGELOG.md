@@ -8,6 +8,19 @@ CodeBeaker is in its `0.x` line: the public contract is not frozen yet, and a
 better design is adopted rather than deferred. Breaking changes therefore appear
 in minor releases, and this file is where a consumer finds out about them.
 
+## [Unreleased]
+
+### Changed
+
+- **A Docker session's container has no Linux capabilities, cannot gain privileges
+  and may have at most 4096 processes and threads.** The published images run as an
+  ordinary user and are not affected. In a session image that runs as root
+  (`AllowSessionImage`), package managers such as `apt-get` stop working, and so does
+  writing files that another user owns. A host that needs them sets
+  `DockerRuntimeOptions.KeepCapabilities`, `AllowPrivilegeEscalation` or
+  `DefaultMaxProcesses` (`Docker:…` in the API server); a session's own
+  `ResourceLimits.MaxProcesses` still wins over the default.
+
 ## [0.5.0]
 
 ### Added

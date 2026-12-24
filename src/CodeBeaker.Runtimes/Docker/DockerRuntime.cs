@@ -229,7 +229,7 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
                     ["codebeaker.created"] = DateTime.UtcNow.ToString("o"),
                     ["codebeaker.runtime"] = "docker"
                 },
-                HostConfig = BuildHostConfig(_config.ResourceLimits, _config.Permissions)
+                HostConfig = BuildHostConfig(_config.ResourceLimits, _config.Permissions, _options)
             };
 
             var container = await _docker.Containers.CreateContainerAsync(createParams, cancellationToken);
@@ -501,7 +501,7 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
     /// <summary>
     /// ResourceLimits·PermissionSettings에서 Docker HostConfig 생성 (Phase 6.2)
     /// </summary>
-    internal static HostConfig BuildHostConfig(ResourceLimits? limits, PermissionSettings? permissions)
+    internal static HostConfig BuildHostConfig(ResourceLimits? limits, PermissionSettings? permissions, DockerRuntimeOptions options)
     {
         var hostConfig = new HostConfig
         {
@@ -509,7 +509,11 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
             // Permissions 자체를 넘기지 않은 호출자는 격리를 의도한 것으로 보고 차단을 유지한다
             // (SessionManager 는 SecurityConfig.SandboxDisableNetwork 를 뒤집어 이 값을 채운다).
             NetworkMode = permissions?.AllowNet == true ? "bridge" : "none",
-            AutoRemove = false
+            AutoRemove = false,
+            CapDrop = ["ALL"],
+            CapAdd = options.KeepCapabilities,
+            SecurityOpt = options.AllowPrivilegeEscalation ? [] : ["no-new-privileges"],
+            PidsLimit = limits?.MaxProcesses ?? options.DefaultMaxProcesses
         };
 
         if (limits == null)
@@ -587,12 +591,6 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
                     }
                 };
             }
-        }
-
-        // === Process Limits ===
-        if (limits.MaxProcesses.HasValue)
-        {
-            hostConfig.PidsLimit = limits.MaxProcesses.Value;
         }
 
         // === File Descriptor Limits ===

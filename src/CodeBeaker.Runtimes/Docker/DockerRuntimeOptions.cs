@@ -33,6 +33,26 @@ public sealed class DockerRuntimeOptions
     public bool AllowSessionImage { get; set; }
 
     /// <summary>
+    /// Linux capabilities a session's container keeps, such as <c>CHOWN</c> or <c>DAC_OVERRIDE</c>. Empty by
+    /// default: every capability is dropped. The published images run as an ordinary user and have none
+    /// to lose; an image that runs as root needs some for a package manager or to write files another user owns.
+    /// </summary>
+    public IList<string> KeepCapabilities { get; set; } = [];
+
+    /// <summary>
+    /// Whether a process may gain privileges its parent does not have, as <c>sudo</c> and other set-user-ID
+    /// programs do. Off by default.
+    /// </summary>
+    public bool AllowPrivilegeEscalation { get; set; }
+
+    /// <summary>
+    /// The most processes and threads a session may have at once unless it sets
+    /// <see cref="Core.Interfaces.ResourceLimits.MaxProcesses"/>. Without a limit a session that keeps forking takes the
+    /// Docker host down with it. Null removes the limit.
+    /// </summary>
+    public int? DefaultMaxProcesses { get; set; } = 4096;
+
+    /// <summary>
     /// The services a session may start next to it, by the name it asks for — also their host name in the
     /// session, so letters, digits and hyphens only. Empty by default. A service has no way out of the session's own network.
     /// </summary>
