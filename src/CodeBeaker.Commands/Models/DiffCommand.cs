@@ -13,25 +13,25 @@ public sealed class DiffCommand : Command
     /// <summary>
     /// Original file path (optional if OriginalContent provided)
     /// </summary>
-    [JsonPropertyName("original_path")]
+    [JsonPropertyName("originalPath")]
     public string? OriginalPath { get; set; }
 
     /// <summary>
     /// Modified file path (optional if ModifiedContent provided)
     /// </summary>
-    [JsonPropertyName("modified_path")]
+    [JsonPropertyName("modifiedPath")]
     public string? ModifiedPath { get; set; }
 
     /// <summary>
     /// Original content (optional if OriginalPath provided)
     /// </summary>
-    [JsonPropertyName("original_content")]
+    [JsonPropertyName("originalContent")]
     public string? OriginalContent { get; set; }
 
     /// <summary>
     /// Modified content (optional if ModifiedPath provided)
     /// </summary>
-    [JsonPropertyName("modified_content")]
+    [JsonPropertyName("modifiedContent")]
     public string? ModifiedContent { get; set; }
 
     /// <summary>
@@ -43,7 +43,7 @@ public sealed class DiffCommand : Command
     /// <summary>
     /// Context lines (default: 3)
     /// </summary>
-    [JsonPropertyName("context_lines")]
+    [JsonPropertyName("contextLines")]
     public int ContextLines { get; set; } = 3;
 }
 
@@ -71,19 +71,19 @@ public class DiffResult
     /// <summary>
     /// Number of lines added
     /// </summary>
-    [JsonPropertyName("added_lines")]
+    [JsonPropertyName("addedLines")]
     public int AddedLines { get; set; }
 
     /// <summary>
     /// Number of lines removed
     /// </summary>
-    [JsonPropertyName("removed_lines")]
+    [JsonPropertyName("removedLines")]
     public int RemovedLines { get; set; }
 
     /// <summary>
     /// Number of lines modified (contextual)
     /// </summary>
-    [JsonPropertyName("modified_lines")]
+    [JsonPropertyName("modifiedLines")]
     public int ModifiedLines { get; set; }
 
     /// <summary>

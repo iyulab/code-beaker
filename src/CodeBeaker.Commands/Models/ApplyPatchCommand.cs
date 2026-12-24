@@ -19,13 +19,13 @@ public sealed class ApplyPatchCommand : Command
     /// <summary>
     /// Target directory (default: workspace root)
     /// </summary>
-    [JsonPropertyName("target_path")]
+    [JsonPropertyName("targetPath")]
     public string? TargetPath { get; set; }
 
     /// <summary>
     /// Dry run mode (validate without applying)
     /// </summary>
-    [JsonPropertyName("dry_run")]
+    [JsonPropertyName("dryRun")]
     public bool DryRun { get; set; } = false;
 
     /// <summary>
@@ -43,13 +43,13 @@ public class PatchResult
     [JsonPropertyName("success")]
     public bool Success { get; set; }
 
-    [JsonPropertyName("files_patched")]
+    [JsonPropertyName("filesPatched")]
     public int FilesPatched { get; set; }
 
-    [JsonPropertyName("hunks_applied")]
+    [JsonPropertyName("hunksApplied")]
     public int HunksApplied { get; set; }
 
-    [JsonPropertyName("hunks_failed")]
+    [JsonPropertyName("hunksFailed")]
     public int HunksFailed { get; set; }
 
     [JsonPropertyName("errors")]
@@ -58,9 +58,9 @@ public class PatchResult
     [JsonPropertyName("warnings")]
     public List<string> Warnings { get; set; } = new();
 
-    [JsonPropertyName("dry_run")]
+    [JsonPropertyName("dryRun")]
     public bool DryRun { get; set; }
 
-    [JsonPropertyName("modified_content")]
+    [JsonPropertyName("modifiedContent")]
     public string? ModifiedContent { get; set; }
 }

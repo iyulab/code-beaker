@@ -310,6 +310,23 @@ public sealed class SessionJsonRpcTests
         Assert.Null(response.Result);
     }
 
+    /// <summary>
+    /// A misspelt setting or argument is said back, not silently dropped, wherever in the request it is.
+    /// </summary>
+    [Theory]
+    [InlineData("session.create", """{"language":"python","memoryLimit":128}""", "memoryLimit")]
+    [InlineData("session.create", """{"language":"python","security":{"executionPerMinute":5}}""", "executionPerMinute")]
+    [InlineData("session.execute", """{"sessionId":"s","command":{"type":"list_files","max_depth":1}}""", "max_depth")]
+    public async Task ARequestTheServerDoesNotUnderstand_IsRefusedAsInvalidParams(string method, string parameters, string named)
+    {
+        var response = await _router.ProcessRequestAsync(
+            new JsonRpcRequest { JsonRpc = "2.0", Id = 1, Method = method, Params = JsonSerializer.Deserialize<JsonElement>(parameters) },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(-32602, response!.Error!.Code);
+        Assert.Contains(named, response.Error.Data!.ToString());
+    }
+
     [Fact]
     public async Task SessionExecute_WithInvalidSessionId_ShouldReturnError()
     {

@@ -19,7 +19,7 @@ public sealed class InstallPackagesCommand : Command
     /// <summary>
     /// Optional requirements file path (requirements.txt, package.json, etc.)
     /// </summary>
-    [JsonPropertyName("requirements_file")]
+    [JsonPropertyName("requirementsFile")]
     public string? RequirementsFile { get; set; }
 
     /// <summary>

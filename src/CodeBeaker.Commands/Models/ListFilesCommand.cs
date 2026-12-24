@@ -31,13 +31,13 @@ public sealed class ListFilesCommand : Command
     /// <summary>
     /// Include hidden files (starting with .)
     /// </summary>
-    [JsonPropertyName("include_hidden")]
+    [JsonPropertyName("includeHidden")]
     public bool IncludeHidden { get; set; } = false;
 
     /// <summary>
     /// Maximum depth (0 = unlimited)
     /// </summary>
-    [JsonPropertyName("max_depth")]
+    [JsonPropertyName("maxDepth")]
     public int MaxDepth { get; set; } = 0;
 }
 

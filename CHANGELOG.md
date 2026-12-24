@@ -50,6 +50,12 @@ in minor releases, and this file is where a consumer finds out about them.
   `DockerRuntimeOptions.KeepCapabilities`, `AllowPrivilegeEscalation` or
   `DefaultMaxProcesses` (`Docker:…` in the API server); a session's own
   `ResourceLimits.MaxProcesses` still wins over the default.
+- **Every field of a command and its result is named in camelCase**: `originalPath`,
+  `modifiedPath`, `requirementsFile` and the others that were snake_case.
+- **A field that no command or session has is refused** (`-32602`) instead of ignored, so
+  a misspelt limit no longer passes for one that is set. Whatever else is wrong with the
+  parameters is answered with the same code instead of an internal error.
+- An internal error of the API server no longer sends its stack trace to the client.
 - `docker-compose.yml` starts the API server: the Dockerfile it named was missing. It
   publishes the port on `127.0.0.1` only, because the server has no authentication of
   its own and holds the Docker socket.

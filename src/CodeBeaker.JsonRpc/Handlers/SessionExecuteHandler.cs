@@ -12,6 +12,15 @@ public sealed class SessionExecuteHandler : IJsonRpcHandler
 {
     private readonly ISessionManager _sessionManager;
 
+    /// <summary>
+    /// A field the command does not have is an error: ignored, a misspelt one runs a different
+    /// command from the one that was meant.
+    /// </summary>
+    private static readonly JsonSerializerOptions _jsonOptions = new()
+    {
+        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
+    };
+
     public string Method => "session.execute";
 
     public SessionExecuteHandler(ISessionManager sessionManager)
@@ -27,7 +36,7 @@ public sealed class SessionExecuteHandler : IJsonRpcHandler
         }
 
         var json = JsonSerializer.Serialize(@params);
-        var request = JsonSerializer.Deserialize<SessionExecuteRequest>(json);
+        var request = JsonSerializer.Deserialize<SessionExecuteRequest>(json, _jsonOptions);
 
         if (request == null || string.IsNullOrWhiteSpace(request.SessionId))
         {

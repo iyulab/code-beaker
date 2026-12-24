@@ -15,7 +15,9 @@ public sealed class SessionCreateHandler : IJsonRpcHandler
     private static readonly JsonSerializerOptions _jsonOptions = new()
     {
         Converters = { new JsonStringEnumConverter() },
-        PropertyNameCaseInsensitive = true
+        PropertyNameCaseInsensitive = true,
+        // An ignored setting would leave the caller believing it holds.
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
     public string Method => "session.create";

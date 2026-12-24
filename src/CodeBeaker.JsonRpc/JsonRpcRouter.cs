@@ -142,16 +142,21 @@ public sealed class JsonRpcRouter
         {
             throw;
         }
+        catch (Exception ex) when (ex is ArgumentException or JsonException)
+        {
+            // What the caller sent is at fault, and the message says which part of it.
+            throw new JsonRpcException(JsonRpcError.InvalidParams(ex.Message));
+        }
         catch (Exception ex)
         {
-            // Include full exception details for debugging
+            // The details go to the server's own output; a stack trace is no answer to a caller.
             var errorDetails = $"{ex.GetType().Name}: {ex.Message}\n{ex.StackTrace}";
             if (ex.InnerException != null)
             {
                 errorDetails += $"\nInner: {ex.InnerException.GetType().Name}: {ex.InnerException.Message}";
             }
             Console.WriteLine($"[JsonRpcRouter ERROR] {errorDetails}");
-            throw new JsonRpcException(JsonRpcError.InternalError(errorDetails));
+            throw new JsonRpcException(JsonRpcError.InternalError($"{ex.GetType().Name}: {ex.Message}"));
         }
     }
 }

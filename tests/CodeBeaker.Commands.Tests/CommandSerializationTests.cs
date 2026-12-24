@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using CodeBeaker.Commands.Models;
 using FluentAssertions;
 using Xunit;
@@ -86,5 +87,19 @@ public sealed class CommandSerializationTests
         var command = JsonSerializer.Deserialize<Command>(json);
 
         command.Should().BeOfType(expected);
+    }
+
+    /// <summary>Property names are camelCase throughout the contract; only the types are not.</summary>
+    [Fact]
+    public void EveryCommandAndItsResult_NamesItsPropertiesTheSameWay()
+    {
+        var names = typeof(Command).Assembly.GetTypes()
+            .Where(type => type.Namespace == typeof(Command).Namespace)
+            .SelectMany(type => type.GetProperties())
+            .SelectMany(property => property.GetCustomAttributes(typeof(JsonPropertyNameAttribute), false))
+            .Select(attribute => ((JsonPropertyNameAttribute)attribute).Name)
+            .ToList();
+
+        names.Should().NotBeEmpty().And.OnlyContain(name => !name.Contains('_') && char.IsLower(name[0]));
     }
 }
