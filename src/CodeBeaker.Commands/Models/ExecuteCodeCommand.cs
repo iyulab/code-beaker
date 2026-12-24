@@ -27,7 +27,8 @@ public sealed class ExecuteCodeCommand : Command
     public string Code { get; set; } = string.Empty;
 
     /// <summary>
-    /// Seconds the code may run; <see langword="null"/> means the session's own time limit.
+    /// Seconds the code may run; <see langword="null"/> means five minutes on the runtimes that
+    /// run on the host, and no limit in a Docker session.
     /// </summary>
     [JsonPropertyName("timeout")]
     public int? Timeout { get; set; }

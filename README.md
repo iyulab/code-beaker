@@ -84,7 +84,7 @@ ws://localhost:5039/ws/jsonrpc
 ```javascript
 const ws = new WebSocket('ws://localhost:5039/ws/jsonrpc');
 
-// 1. Create session with security
+// 1. Create session, at most 60 commands a minute
 ws.send(JSON.stringify({
   jsonrpc: '2.0',
   id: 1,
@@ -93,8 +93,6 @@ ws.send(JSON.stringify({
     language: 'javascript',
     runtimePreference: 'Speed',  // Speed, Security, Memory, Balanced
     security: {
-      enableInputValidation: true,
-      enableRateLimiting: true,
       executionsPerMinute: 60
     }
   }
@@ -251,49 +249,35 @@ var runtime = await selector.SelectBestRuntimeAsync(
 
 ### 3. 보안 기능
 
-**5단계 보안 아키텍처**
+격리는 런타임이 맡는다. Docker 세션의 컨테이너는 Linux capability가 없고 권한을 올릴 수 없으며
+프로세스 수가 제한된다. 그 안에서 실수와 폭주를 잡는 검사를 세션마다 정한다.
 
 ```csharp
-// Production security configuration
 var security = new SecurityConfig
 {
-    // Layer 1: Input Validation
-    EnableInputValidation = true,
-    MaxCodeLength = 100_000,
-    MaxOutputLength = 1_000_000,
-
-    // Layer 2: Rate Limiting
-    EnableRateLimiting = true,
+    // 얼마나 많이 (기본: 제한 없음)
     ExecutionsPerMinute = 60,
     MaxExecutionsPerSession = 1000,
 
-    // Layer 3: Sandbox
-    EnableSandbox = true,
-    SandboxRestrictFilesystem = true,
-    AllowedFileExtensions = new[] { ".js", ".py", ".txt", ".json" },
+    // 얼마나 크게 (기본: 제한 없음)
+    MaxCodeLength = 100_000,
+    MaxOutputLength = 1_000_000,
 
-    // Layer 4: Audit Logging
-    EnableAuditLogging = true,
-    AuditLogRetentionDays = 90,
+    // 무엇을 거절하는가 (기본: 없음)
+    AllowedFileExtensions = [".js", ".py", ".txt", ".json"],
+    BlockedCommandPatterns = [.. SecurityConfig.DestructiveCommandPatterns],
 
-    // Layer 5: Pattern Blocking
-    BlockedCommandPatterns = new[] { "rm -rf /", "sudo", "dd if=" }
+    // 무엇을 막는가
+    SandboxDisableNetwork = true,        // 기본은 열려 있다 — 패키지 설치에 쓴다
+    SandboxRestrictFilesystem = true,    // 기본값. 명령이 이름 짓는 경로는 작업 공간 안이어야 한다
+
+    // 명령과 거절을 로그에 남긴다 (기본: 끔 — 인자까지 그대로 남는다)
+    EnableAuditLogging = true
 };
 ```
 
-**보안 기능**:
-- 입력 검증: 코드/파일/명령어 검증 및 패턴 차단
-- 속도 제한: 세션당 실행 제한 (기본 60회/분)
-- 감사 로깅: 모든 작업 로그 기록 (12개 이벤트 타입)
-- 샌드박스: 작업 공간 제한, 파일 확장자 필터링
-- 공격 방어: 98.1% 탐지율 (147개 테스트 중 144개 통과)
-
-**방어 대상**:
-- 디렉토리 탐색 (100% 차단)
-- 명령어 주입 (100% 차단)
-- 패키지 주입 (100% 차단)
-- 권한 상승 (100% 차단)
-- DoS 공격 (속도 제한 + 리소스 제한)
+패턴 검사는 쉽게 돌아갈 수 있으므로 믿을 수 없는 코드를 막는 수단이 아니다. 그런 코드는 Docker
+런타임에서, 필요 없으면 네트워크를 끊고 실행한다.
 
 ### 4. 모니터링
 

@@ -34,9 +34,9 @@ in minor releases, and this file is where a consumer finds out about them.
   `write_file` return `{path, content}` and `{path, bytes}` on every runtime; Deno and Bun
   returned strings. In .NET these are `ShellCommandOutput`, `ReadFileOutput`,
   `WriteFileOutput` and `ListFilesOutput`.
-- **`execute`'s `timeout` is honoured**, and unset it means the session's own limit. Its
-  `packages`, `memoryLimit` and `cpuLimit` were never read and are gone: install packages
-  with `install_packages`, and set limits on the session.
+- **`execute`'s `timeout` is honoured**, on every runtime. Unset, runtimes on the host stop after
+  five minutes and a Docker session does not. Its `packages`, `memoryLimit` and `cpuLimit` were
+  never read and are gone: install packages with `install_packages`, and set limits on the session.
 - **Shell commands on Deno and Bun run the program they name.** `deno x` was turned into
   `deno run x`, and Bun took the program's name for a script in the workspace.
 - A Python session's shell commands use the session's virtual environment, and a session's

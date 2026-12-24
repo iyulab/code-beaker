@@ -96,8 +96,8 @@ CodeBeaker는 **Multi-Runtime 지원 세션 기반 코드 실행 플랫폼**으�
 │  │  Session Containers (Long-running)               │   │
 │  │  - sleep infinity (keep alive)                   │   │
 │  │  - Filesystem persistence                        │   │
-│  │  - Resource limits (Memory: 512MB, CPU: 1024)    │   │
-│  │  - Network: none (isolated)                      │   │
+│  │  - Resource limits (processes: 4096)             │   │
+│  │  - Network: open unless switched off             │   │
 │  └──────────────────────────────────────────────────┘   │
 │                                                           │
 │  Runtime Images (ghcr.io/iyulab, tag v<version>):        │
@@ -329,7 +329,7 @@ public sealed class SessionManager : ISessionManager
 
 #### Command 타입 시스템
 
-**10가지 Command 타입** (JSON 다형성). 아래 `type` 값이 와이어 판별자다:
+**11가지 Command 타입** (JSON 다형성). 아래 `type` 값이 와이어 판별자다:
 
 | Command | `type` | 용도 |
 |---------|--------|------|
@@ -345,23 +345,19 @@ public sealed class SessionManager : ISessionManager
 | ApplyPatchCommand | `apply_patch` | 패치 적용 |
 | StartServiceCommand | `start_service` | 세션 옆에 서비스 띄우기 |
 
-**지원 범위는 런타임마다 다르다.** 타입이 선언돼 있다고 모든 런타임이 처리하는 것은 아니며,
-지원하지 않는 조합은 `NotSupportedException` 으로 거절된다. 모든 런타임이 처리하는 것은
-`shell` 하나뿐이다.
+**어느 런타임이든 같은 명령을 받는다.** `start_service`만 Docker 세션의 것이고, 패키지
+관리자가 없는 Native 런타임은 `install_packages`를 받지 않는다.
 
 | `type` | Docker | Python | Node | Deno | Bun | Native |
 |--------|:------:|:------:|:----:|:----:|:---:|:------:|
 | `shell` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `execute` | — | ✅ | ✅ | ✅ | ✅ | — |
-| `write_file` | ✅ | — | — | ✅ | ✅ | — |
-| `read_file` | ✅ | — | — | ✅ | ✅ | — |
-| `create_dir` | ✅ | — | — | ✅ | ✅ | — |
-| `copy_file` | ✅ | — | — | — | — | — |
-| `list_files` | ✅ | — | — | — | — | — |
-| `diff` | ✅ | — | — | — | — | — |
-| `apply_patch` | ✅ | — | — | — | — | — |
+| `execute` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `write_file` · `read_file` · `create_dir` · `copy_file` · `list_files` · `diff` · `apply_patch` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `install_packages` | ✅ | ✅ | ✅ | ✅ | ✅ | — |
 | `start_service` | ✅ | — | — | — | — | — |
-| `install_packages` | — | ✅ | ✅ | — | — | — |
+
+이 표를 외울 필요는 없다. 세션이 받는 명령은 `session.create` 응답의 `supportedCommands`
+(.NET에서는 `Session.SupportedCommands`)에 있고, 받지 않는 명령은 받는 명령의 이름을 담은 오류로 거절된다.
 
 #### JSON 다형성 구조
 ```csharp
@@ -574,7 +570,6 @@ public sealed class SessionConfig
     public string? DockerImage { get; set; }                   // DockerRuntimeOptions.AllowSessionImage 일 때만
     public int IdleTimeoutMinutes { get; set; } = 30;
     public int MaxLifetimeMinutes { get; set; } = 120;
-    public bool PersistFilesystem { get; set; } = true;
     public long? MemoryLimitMB { get; set; }
     public long? CpuShares { get; set; }
     public SecurityConfig Security { get; set; } = new();
@@ -643,21 +638,33 @@ var createParams = new CreateContainerParameters
     Cmd = new[] { "sleep", "infinity" },
     HostConfig = new HostConfig
     {
-        Memory = 512 * 1024 * 1024,      // 512MB 제한
-        CPUShares = 1024,                // CPU 제한
-        NetworkMode = "none",            // 네트워크 격리
+        Memory = memoryLimitBytes,           // 세션의 memoryLimitMB. 정하지 않으면 제한이 없다
+        CPUShares = cpuShares,               // 세션의 cpuShares
+        PidsLimit = 4096,                    // DockerRuntimeOptions.DefaultMaxProcesses
+        CapDrop = ["ALL"],                   // DockerRuntimeOptions.KeepCapabilities
+        SecurityOpt = ["no-new-privileges"],
+        NetworkMode = allowNet ? "bridge" : "none", // 세션의 security.sandboxDisableNetwork
         AutoRemove = false               // 수동 관리
     }
 };
 ```
 
 ### 2. 리소스 제한
-- **메모리**: 기본 512MB (설정 가능)
-- **CPU**: 기본 1024 shares
-- **네트워크**: 격리 (`none`)
-- **실행 시간**: ExecutionConfig.TimeoutSeconds
+- **메모리 · CPU**: 세션의 `memoryLimitMB` · `cpuShares`. 정하지 않으면 제한이 없다
+- **프로세스**: 기본 4096개
+- **네트워크**: 패키지를 받을 수 있게 열려 있고, `security.sandboxDisableNetwork`가 끊는다
+- **실행 시간**: `execute`의 `timeout`. 없으면(그리고 `shell`은 언제나) 호스트에서 도는 런타임은 5분, Docker 세션은 제한이 없다
 
-### 3. 세션 관리
+### 3. 명령 검사 (`security`)
+
+세션을 만들 때 준 `security` 설정은 그 세션의 모든 명령에 걸린다. `SessionManager`가 런타임이 연 환경을
+`SecurityEnhancedEnvironment`로 감싸므로 거절된 명령은 런타임에 닿지 않고, 설정은 세션과 함께 저장돼 다른
+서버 인스턴스가 세션을 이어받아도 그대로다. 설정마다의 뜻은 [사용 가이드](USAGE.md#security)에 있다.
+
+이것은 격리가 아니다. 셸 명령은 런타임이 허락하는 모든 일을 할 수 있고 패턴은 쉽게 돌아갈 수 있다. 경계는
+컨테이너이고, 이 검사는 그 안에서 실수와 폭주를 잡는다.
+
+### 4. 세션 관리
 - **IdleTimeout**: 30분 (기본)
 - **MaxLifetime**: 120분 (기본)
 - **자동 정리**: Background worker

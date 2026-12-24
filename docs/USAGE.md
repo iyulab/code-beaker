@@ -154,6 +154,7 @@ asyncio.run(codebeaker_client())
     "environmentId": "xyz789",
     "runtimeType": "Docker",
     "language": "python",
+    "supportedCommands": ["write_file", "read_file", "shell", "execute", "…"],
     "createdAt": "2025-10-27T12:00:00Z",
     "state": "Active",
     "config": {
@@ -163,6 +164,11 @@ asyncio.run(codebeaker_client())
   }
 }
 ```
+
+`supportedCommands`는 이 세션이 받는 명령의 `type`이다. 런타임이 스스로 밝히는 것이라, 명령을 보내
+보고 거절당하지 않아도 무엇을 쓸 수 있는지 안다.
+
+요청에 없는 필드 이름을 쓰면 무시되지 않고 `-32602`로 거절되며, `data`가 그 이름을 말한다.
 
 ### 2. 파일 작성
 
@@ -551,7 +557,7 @@ ws.onmessage = (event) => {
     "command": {
       "type": "shell",
       "command": "dotnet",
-      "args": ["script", "/workspace/Program.cs"]
+      "args": ["run", "-p:PublishAot=false", "--file", "/workspace/Program.cs"]
     }
   }
 }
@@ -595,7 +601,8 @@ ws.onmessage = (event) => {
 //   "id": 2,
 //   "result": {
 //     "success": true,
-//     "result": "Hello from Deno!\nSum: 30",
+//     "result": { "exitCode": 0, "stdout": "Hello from Deno!\nSum: 30\n", "stderr": "" },
+//     "error": null,
 //     "durationMs": 50
 //   }
 // }
@@ -638,17 +645,16 @@ ws.onmessage = (event) => {
 
 ```javascript
 // 1. 제한된 권한으로 세션 생성
+// 코드는 언제나 세션의 작업 공간만 읽고 쓰며, 환경 변수는 읽지 못한다.
 {
   "jsonrpc": "2.0",
   "id": 1,
   "method": "session.create",
   "params": {
     "language": "deno",
-    "permissions": {
-      "allowRead": ["/workspace"],
-      "allowWrite": ["/workspace"],
-      "allowNet": false,      // 네트워크 차단
-      "allowEnv": false       // 환경 변수 접근 차단
+    "security": {
+      "sandboxDisableNetwork": true,        // 네트워크 차단
+      "sandboxDisableShellCommands": true   // 다른 프로그램 실행 차단
     }
   }
 }
@@ -662,7 +668,7 @@ ws.onmessage = (event) => {
     "sessionId": "abc123",
     "command": {
       "type": "execute",
-      "code": "await Deno.writeTextFile('/workspace/data.txt', 'Hello!');\nconst content = await Deno.readTextFile('/workspace/data.txt');\nconsole.log(content);"
+      "code": "await Deno.writeTextFile('data.txt', 'Hello!');\nconst content = await Deno.readTextFile('data.txt');\nconsole.log(content);"
     }
   }
 }
@@ -680,7 +686,7 @@ ws.onmessage = (event) => {
     }
   }
 }
-// 응답: PermissionDenied: Requires net access to "api.github.com"
+// 응답: success 는 false, error 에 Deno 가 밝힌 거절 사유(api.github.com 네트워크 접근)가 온다
 ```
 
 #### 성능 비교: Docker vs Deno
@@ -852,15 +858,17 @@ for (let i = 0; i < 10; i++) {
 
 ### 7. ExecuteCodeCommand
 
-**소스 코드 직접 실행** — 파일로 쓰지 않고 코드를 그대로 넘긴다.
+**소스 코드 직접 실행** — 코드를 넘기면 세션의 언어로 실행한다. 파일을 만들어 둘 필요가 없다.
 
 ```json
 {
   "type": "execute",
-  "language": "python",
-  "code": "print('hello')"
+  "code": "print('hello')",
+  "timeout": 30
 }
 ```
+
+`timeout`(초)을 생략하면 호스트에서 도는 런타임은 5분에 멈추고, Docker 세션에는 시간 제한이 없다. `shell`도 같다. 결과는 `shell`과 같은 `{ exitCode, stdout, stderr }`이다.
 
 ### 8. InstallPackagesCommand
 
@@ -872,6 +880,9 @@ for (let i = 0; i < 10; i++) {
   "packages": ["requests", "numpy"]
 }
 ```
+
+세션의 언어가 쓰는 패키지 관리자(pip · npm · `go get` · `dotnet add package` 등)로 설치한다. `packages` 대신
+`requirementsFile`에 작업 공간의 목록 파일(`requirements.txt`)을 줄 수도 있다. 결과는 `shell`과 같다.
 
 ### 9. DiffCommand
 
@@ -1158,9 +1169,42 @@ ws.send(JSON.stringify({
 - `language`: 언어 선택 (python, javascript, go, csharp)
 - `idleTimeoutMinutes`: 유휴 타임아웃 (기본: 30분)
 - `maxLifetimeMinutes`: 최대 생명 주기 (기본: 120분)
-- `memoryLimitMB`: 메모리 제한 (기본: 512MB)
-- `cpuShares`: CPU 점유율 (기본: 1024)
+- `memoryLimitMB`: 메모리 제한 (기본: 없음)
+- `cpuShares`: CPU 가중치 (기본: Docker 의 기본값)
 - `dockerImage`: 이 세션을 열 이미지 (선택 사항). 서버가 `AllowSessionImage`를 켰을 때만 쓸 수 있고, 꺼져 있으면 세션이 열리지 않는다. 세션은 Docker 런타임에서 열리며, 이미지는 컨테이너가 계속 돌 수 있게 `sleep`을 갖춰야 한다
+- `security`: 이 세션의 명령에 거는 검사 (아래)
+
+### security
+
+```json
+{
+  "language": "python",
+  "security": {
+    "executionsPerMinute": 60,
+    "maxExecutionsPerSession": 1000,
+    "allowedFileExtensions": [".py", ".txt"],
+    "blockedCommandPatterns": ["sudo\\s+"],
+    "sandboxDisableNetwork": true
+  }
+}
+```
+
+| 설정 | 기본 | 뜻 |
+|------|------|-----|
+| `executionsPerMinute` | 없음 | 1분에 실행할 수 있는 명령 수 |
+| `maxExecutionsPerSession` | 없음 | 세션이 끝날 때까지 실행할 수 있는 명령 수 |
+| `maxCodeLength` | 없음 | `execute` 코드의 최대 글자 수 |
+| `maxOutputLength` | 없음 | 결과에 싣는 출력의 최대 글자 수. 넘으면 잘리고, `read_file`은 거절된다 |
+| `allowedFileExtensions` | 없음 | 명령이 이름 지을 수 있는 파일 확장자. 비어 있으면 모두 허용 |
+| `blockedPathPatterns` | 없음 | 거절할 경로의 정규식 |
+| `blockedCommandPatterns` | 없음 | 거절할 셸 명령 · 코드의 정규식 |
+| `sandboxRestrictFilesystem` | `true` | 명령이 이름 짓는 경로를 작업 공간 안으로 제한 |
+| `sandboxDisableNetwork` | `false` | 네트워크를 끊는다 (Docker · Deno) |
+| `sandboxDisableShellCommands` | `false` | `shell` 명령을 거절한다 |
+| `enableAuditLogging` | `false` | 명령과 거절을 서버 로그에 남긴다. 인자까지 그대로 남는다 |
+
+정규식이 아닌 패턴을 주면 세션이 열리지 않는다. 이 검사는 실수와 폭주를 잡는 것이지 격리가 아니다 —
+믿을 수 없는 코드는 Docker 런타임에서 실행한다.
 
 ---
 
@@ -1227,7 +1271,7 @@ ws.send(JSON.stringify({
 
 1. **세션 재사용**: 여러 실행이 필요한 경우 세션을 유지하세요
 2. **배치 명령**: 여러 명령을 순차적으로 실행하여 왕복 시간 절약
-3. **메모리 관리**: 필요한 만큼만 메모리 할당 (기본 512MB)
+3. **메모리 관리**: `memoryLimitMB`로 필요한 만큼만 허용 (정하지 않으면 제한이 없다)
 4. **세션 정리**: 사용 완료 후 session.close로 명시적 종료
 
 ---
@@ -1291,11 +1335,11 @@ docker logs <container-id>
 
 ## 🛡️ 보안 고려사항
 
-1. **컨테이너 격리**: 각 세션은 독립된 Docker 컨테이너에서 실행
-2. **네트워크 격리**: 기본적으로 네트워크 비활성화 (NetworkMode: "none")
-3. **리소스 제한**: 메모리와 CPU 제한으로 DoS 방지
+1. **컨테이너 격리**: Docker 세션은 capability 없이, 권한을 올릴 수 없는 독립된 컨테이너에서 실행. 다른 런타임은 서버와 같은 호스트의 프로세스다
+2. **네트워크**: 패키지를 받을 수 있게 열려 있다. 필요 없으면 `security.sandboxDisableNetwork`로 끊는다
+3. **리소스 제한**: 프로세스 수는 기본으로, 메모리와 CPU는 `memoryLimitMB` · `cpuShares`를 정하면 제한된다
 4. **자동 정리**: 유휴 세션 자동 종료로 리소스 관리
-5. **파일시스템 격리**: /workspace 디렉토리 내부로 제한
+5. **경로 제한**: 파일 명령의 경로는 /workspace 안이어야 한다 (`security.sandboxRestrictFilesystem`)
 
 ---
 
