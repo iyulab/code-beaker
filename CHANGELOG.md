@@ -10,6 +10,11 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ## [Unreleased]
 
+### Added
+
+- The `codebeaker-dotnet` image carries Node.js 24 with npm, and pnpm and yarn through
+  corepack: a .NET project with a web front end calls them while it builds.
+
 ### Changed
 
 - **A Docker session's container has no Linux capabilities, cannot gain privileges

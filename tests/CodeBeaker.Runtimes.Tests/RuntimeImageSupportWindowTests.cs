@@ -68,6 +68,16 @@ public sealed class RuntimeImageSupportWindowTests
             + "with the upstream date it came from", directory, generation);
     }
 
+    /// <summary>The .NET image carries Node.js too; one that lagged behind would be watched by nobody.</summary>
+    [Fact]
+    public void TheNodeInTheDotnetImage_IsTheOneOfTheNodeImage()
+    {
+        var node = RuntimeImageFiles.ReadBaseImage(RuntimeImageFiles.DirectoryFor("javascript"));
+        var dotnet = Path.Combine(RuntimeImageFiles.RepositoryRoot().FullName, "docker", "runtimes", RuntimeImageFiles.DirectoryFor("csharp"), "Dockerfile");
+
+        File.ReadAllText(dotnet).Should().Contain($"FROM {node} AS node");
+    }
+
     /// <summary>
     /// The check itself. Failing on a date with no commit behind it is the intent:
     /// support ends on a calendar, not on a code change, and nothing else in the
