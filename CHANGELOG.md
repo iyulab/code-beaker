@@ -10,6 +10,8 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ## [Unreleased]
 
+## [0.6.0]
+
 ### Added
 
 - The `codebeaker-dotnet` image carries Node.js 24 with npm, and pnpm and yarn through
