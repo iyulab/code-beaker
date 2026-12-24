@@ -10,9 +10,15 @@ namespace CodeBeaker.Commands;
 /// </summary>
 public sealed class DockerContainerExecStreamIO : IContainerExecStreamIO
 {
-    public async Task WriteInputAsync(MultiplexedStream stream, byte[] content, CancellationToken cancellationToken)
+    public async Task WriteInputAsync(MultiplexedStream stream, Stream content, CancellationToken cancellationToken)
     {
-        await stream.WriteAsync(content, 0, content.Length, cancellationToken);
+        var buffer = new byte[80 * 1024];
+        int read;
+        while ((read = await content.ReadAsync(buffer, cancellationToken)) > 0)
+        {
+            await stream.WriteAsync(buffer, 0, read, cancellationToken);
+        }
+
         stream.CloseWrite();
     }
 

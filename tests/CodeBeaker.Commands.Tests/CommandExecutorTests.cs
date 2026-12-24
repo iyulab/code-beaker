@@ -26,7 +26,7 @@ public class CommandExecutorTests : IDisposable
         _dockerMock = new Mock<IDockerClient>();
         _streamIOMock = new Mock<IContainerExecStreamIO>();
         _streamIOMock
-            .Setup(io => io.WriteInputAsync(It.IsAny<MultiplexedStream>(), It.IsAny<byte[]>(), It.IsAny<CancellationToken>()))
+            .Setup(io => io.WriteInputAsync(It.IsAny<MultiplexedStream>(), It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         _executor = new CommandExecutor(_dockerMock.Object, _streamIOMock.Object);
     }

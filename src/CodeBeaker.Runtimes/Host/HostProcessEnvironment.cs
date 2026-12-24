@@ -87,6 +87,19 @@ internal abstract class HostProcessEnvironment(RuntimeConfig config, RuntimeType
         return result;
     }
 
+    public async Task<CommandResult> ImportArchiveAsync(Stream archive, string destination, CancellationToken cancellationToken = default)
+    {
+        if (State == EnvironmentState.Stopped)
+        {
+            throw new InvalidOperationException("Environment is stopped");
+        }
+
+        var stopwatch = Stopwatch.StartNew();
+        var result = await _files.ImportAsync(archive, destination, cancellationToken);
+        result.DurationMs = (int)stopwatch.ElapsedMilliseconds;
+        return result;
+    }
+
     private async Task<CommandResult> RunCodeAsync(ExecuteCodeCommand command, CancellationToken cancellationToken)
     {
         var language = string.IsNullOrWhiteSpace(command.Language) ? Config.Environment : command.Language;

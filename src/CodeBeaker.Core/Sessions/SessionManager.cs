@@ -281,10 +281,32 @@ public sealed class SessionManager : ISessionManager
     /// <summary>
     /// 세션에서 명령 실행 (Multi-Runtime + 분산 스토리지)
     /// </summary>
-    public async Task<CommandResult> ExecuteInSessionAsync(
+    public Task<CommandResult> ExecuteInSessionAsync(
         string sessionId,
         Command command,
+        CancellationToken cancellationToken = default) =>
+        InSessionAsync(sessionId, environment => environment.ExecuteAsync(command, cancellationToken), cancellationToken);
+
+    /// <inheritdoc/>
+    public Task<CommandResult> ImportArchiveAsync(
+        string sessionId,
+        Stream archive,
+        string destination = WorkspacePath.Virtual,
         CancellationToken cancellationToken = default)
+    {
+        if (!archive.CanSeek)
+        {
+            throw new ArgumentException("The archive has to be seekable: its length is needed before it is sent.", nameof(archive));
+        }
+
+        return InSessionAsync(
+            sessionId, environment => environment.ImportArchiveAsync(archive, destination, cancellationToken), cancellationToken);
+    }
+
+    private async Task<CommandResult> InSessionAsync(
+        string sessionId,
+        Func<IExecutionEnvironment, Task<CommandResult>> work,
+        CancellationToken cancellationToken)
     {
         // 1. 세션 조회 (분산 스토리지)
         var session = await GetSessionAsync(sessionId, cancellationToken);
@@ -312,7 +334,7 @@ public sealed class SessionManager : ISessionManager
         await _sessionStore.UpdateActivityAsync(sessionId, cancellationToken);
 
         // 3. 명령 실행
-        var result = await session.Environment.ExecuteAsync(command, cancellationToken);
+        var result = await work(session.Environment);
 
         // 4. 실행 횟수와 상태를 반영해 저장.
         //    ExecutionCount 는 첫 실행에서만 일어나는 Active→Idle 전이와 달리 매 실행마다

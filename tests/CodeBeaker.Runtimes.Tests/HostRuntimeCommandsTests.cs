@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using CodeBeaker.Commands.Models;
 using CodeBeaker.Core.Interfaces;
 using CodeBeaker.Runtimes.Bun;
@@ -71,6 +72,32 @@ public sealed class HostRuntimeCommandsTests : IDisposable
         await RunAsync(environment, new CreateDirectoryCommand { Path = "src/empty" });
         var tree = Assert.IsType<ListFilesOutput>(await RunAsync(environment, new ListFilesCommand { Path = "src" })).Tree;
         Assert.Equal(["src/a.txt", "src/b.txt", "src/empty"], tree.Children!.Select(child => child.Path));
+    }
+
+    [Fact]
+    public async Task AnArchive_IsUnpackedInTheWorkspace_AndNowhereElse()
+    {
+        await using var environment = await OpenAsync("native");
+
+        var import = await environment.ImportArchiveAsync(Archive("src/a.txt"), "in", TestContext.Current.CancellationToken);
+        Assert.True(import.Success, import.Error);
+        Assert.Equal("text", Assert.IsType<ReadFileOutput>(await RunAsync(environment, new ReadFileCommand { Path = "in/src/a.txt" })).Content);
+
+        var outside = await environment.ImportArchiveAsync(Archive("../../escaped.txt"), "in", TestContext.Current.CancellationToken);
+        Assert.False(outside.Success);
+        Assert.False(File.Exists(Path.Combine(_workspace, "..", "escaped.txt")));
+    }
+
+    private static MemoryStream Archive(string name)
+    {
+        var archive = new MemoryStream();
+        using (var writer = new TarWriter(archive, leaveOpen: true))
+        {
+            writer.WriteEntry(new PaxTarEntry(TarEntryType.RegularFile, name) { DataStream = new MemoryStream("text"u8.ToArray()) });
+        }
+
+        archive.Position = 0;
+        return archive;
     }
 
     [Theory]

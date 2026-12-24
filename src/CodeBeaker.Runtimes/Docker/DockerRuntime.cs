@@ -286,6 +286,24 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
         }
     }
 
+    public async Task<CommandResult> ImportArchiveAsync(Stream archive, string destination, CancellationToken cancellationToken = default)
+    {
+        if (State != EnvironmentState.Ready && State != EnvironmentState.Idle)
+        {
+            throw new InvalidOperationException($"Environment is not ready: {State}");
+        }
+
+        State = EnvironmentState.Running;
+        try
+        {
+            return await _commandExecutor.ImportArchiveAsync(archive, destination, _containerId, cancellationToken);
+        }
+        finally
+        {
+            State = EnvironmentState.Idle;
+        }
+    }
+
     /// <summary>
     /// Writes the code to a file in the workspace, runs it and removes the file. Which interpreters
     /// there are depends on the session's image; a missing one is the container's own error.

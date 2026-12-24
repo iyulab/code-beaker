@@ -20,6 +20,9 @@ in minor releases, and this file is where a consumer finds out about them.
 - **Every runtime takes the file commands** — `write_file`, `read_file`, `create_dir`,
   `copy_file`, `list_files`, `diff` and `apply_patch`. Node.js and Python sessions took
   none of them, Deno and Bun three.
+- **A tar archive can be unpacked into a session**: `ISessionManager.ImportArchiveAsync` streams
+  a checkout or a data set in, on every runtime, without holding it in memory as `write_file`
+  does. .NET API only.
 - A session says which commands it takes: `supportedCommands` in the `session.create`
   response, `Session.SupportedCommands` and `RuntimeCapabilities.SupportedCommands`. An
   unsupported command's error names the ones that are.

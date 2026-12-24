@@ -46,7 +46,26 @@ public sealed class SecurityEnhancedEnvironment : IExecutionEnvironment, IResour
         _sessionId = sessionId;
     }
 
-    public async Task<CommandResult> ExecuteAsync(Command command, CancellationToken cancellationToken = default)
+    public Task<CommandResult> ExecuteAsync(Command command, CancellationToken cancellationToken = default) =>
+        GuardAsync(
+            () => ValidateCommand(command),
+            () => _inner.ExecuteAsync(command, cancellationToken),
+            (sessionId, result) => LogCommandExecution(sessionId, command, result),
+            cancellationToken);
+
+    public Task<CommandResult> ImportArchiveAsync(Stream archive, string destination, CancellationToken cancellationToken = default) =>
+        GuardAsync(
+            () => InputValidator.ValidateFilePath(destination, _workspaceDirectory, _security),
+            () => _inner.ImportArchiveAsync(archive, destination, cancellationToken),
+            (sessionId, result) => _auditLogger.LogFileOperation(
+                sessionId, _userId, AuditEventType.FileWrite, destination, result.Success, result.Error),
+            cancellationToken);
+
+    private async Task<CommandResult> GuardAsync(
+        Func<ValidationResult> validate,
+        Func<Task<CommandResult>> run,
+        Action<string, CommandResult> record,
+        CancellationToken cancellationToken)
     {
         var sessionId = _sessionId ?? EnvironmentId;
 
@@ -67,7 +86,7 @@ public sealed class SecurityEnhancedEnvironment : IExecutionEnvironment, IResour
         }
 
         // 2. Input Validation
-        var validationResult = ValidateCommand(command);
+        var validationResult = validate();
         if (!validationResult.IsValid)
         {
             _logger.LogWarning("Input validation failed for session {SessionId}: {Error}",
@@ -89,7 +108,7 @@ public sealed class SecurityEnhancedEnvironment : IExecutionEnvironment, IResour
 
         try
         {
-            result = await _inner.ExecuteAsync(command, cancellationToken);
+            result = await run();
 
             if (result.Result is ReadFileOutput read && read.Content.Length > _security.MaxOutputLength)
             {
@@ -133,7 +152,7 @@ public sealed class SecurityEnhancedEnvironment : IExecutionEnvironment, IResour
         // 5. Audit Logging
         if (_security.EnableAuditLogging)
         {
-            LogCommandExecution(sessionId, command, result);
+            record(sessionId, result);
         }
 
         return result;

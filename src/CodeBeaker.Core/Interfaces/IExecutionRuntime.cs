@@ -81,6 +81,16 @@ public interface IExecutionEnvironment : IAsyncDisposable
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Unpacks a tar archive into a directory of the session, which is made when it does not exist.
+    /// </summary>
+    /// <param name="archive">The archive, from its current position to its end, uncompressed. It has to be seekable.</param>
+    /// <param name="destination">A path as commands take them.</param>
+    Task<CommandResult> ImportArchiveAsync(
+        Stream archive,
+        string destination,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 환경 상태 조회
     /// </summary>
     Task<EnvironmentState> GetStateAsync(CancellationToken cancellationToken = default);

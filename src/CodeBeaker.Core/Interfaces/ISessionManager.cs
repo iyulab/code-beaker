@@ -27,6 +27,18 @@ public interface ISessionManager
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Unpacks a tar archive into a directory of the session — a checkout, a data set, a build's
+    /// output — without holding it in memory. It counts as one command of the session.
+    /// </summary>
+    /// <param name="archive">The archive, from its current position to its end, uncompressed. It has to be seekable.</param>
+    /// <param name="destination">A path as commands take them; made when it does not exist.</param>
+    Task<CommandResult> ImportArchiveAsync(
+        string sessionId,
+        Stream archive,
+        string destination = "/workspace",
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// 세션 종료
     /// </summary>
     Task CloseSessionAsync(string sessionId, CancellationToken cancellationToken = default);

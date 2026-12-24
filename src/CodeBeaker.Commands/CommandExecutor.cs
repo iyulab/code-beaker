@@ -87,6 +87,30 @@ public sealed class CommandExecutor : ICommandExecutor
         return results;
     }
 
+    public async Task<CommandResult> ImportArchiveAsync(
+        Stream archive,
+        string destination,
+        string containerId,
+        CancellationToken cancellationToken = default)
+    {
+        var sw = Stopwatch.StartNew();
+
+        // head ends the archive by its length, for the same reason dd counts in write_file. -o: the
+        // files belong to whoever unpacks them, not to the ids of the machine that packed them.
+        var length = (archive.Length - archive.Position).ToString(CultureInfo.InvariantCulture);
+        var tar = await RunExecAsync(
+            containerId,
+            ["sh", "-c", "mkdir -p -- \"$1\" && head -c \"$2\" | tar -x -o -f - -C \"$1\"", "import", destination, length],
+            cancellationToken,
+            stdin: archive);
+
+        var result = tar.ExitCode == 0
+            ? CommandResult.Ok(new { path = destination })
+            : Failure("import the archive", tar);
+        result.DurationMs = (int)sw.ElapsedMilliseconds;
+        return result;
+    }
+
     /// <summary>
     /// Write file using Docker Exec (bypasses shell)
     /// </summary>
@@ -134,7 +158,7 @@ public sealed class CommandExecutor : ICommandExecutor
                 args.AddRange(["oflag=append", "conv=notrunc"]);
             }
 
-            var write = await RunExecAsync(containerId, [.. args], cancellationToken, stdin: bytes);
+            var write = await RunExecAsync(containerId, [.. args], cancellationToken, stdin: new MemoryStream(bytes));
             return write.ExitCode == 0
                 ? CommandResult.Ok(new WriteFileOutput(command.Path, bytes.Length))
                 : Failure("write file", write);
@@ -229,7 +253,7 @@ public sealed class CommandExecutor : ICommandExecutor
         string containerId,
         string[] cmd,
         CancellationToken cancellationToken,
-        byte[]? stdin = null,
+        Stream? stdin = null,
         string? workingDirectory = null,
         IList<string>? environment = null)
     {
@@ -246,12 +270,20 @@ public sealed class CommandExecutor : ICommandExecutor
         var execResponse = await _docker.Exec.CreateContainerExecAsync(containerId, execConfig, cancellationToken);
         using var stream = await _docker.Exec.StartContainerExecAsync(execResponse.ID, new ContainerExecStartParameters { TTY = false }, cancellationToken);
 
-        if (stdin is not null)
-        {
-            await _streamIO.WriteInputAsync(stream, stdin, cancellationToken);
-        }
-
+        // Read while writing: a process that prints before it has read everything would otherwise
+        // wait for a reader, and one that gives up early leaves nobody to write to.
+        using var finished = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var writing = stdin is null ? Task.CompletedTask : _streamIO.WriteInputAsync(stream, stdin, finished.Token);
         var output = await ReadStreamAsync(stream, cancellationToken);
+        await finished.CancelAsync();
+        try
+        {
+            await writing;
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException)
+        {
+            // The process is over; whether it needed the rest is told by its exit code.
+        }
 
         // The exec has finished once its output stream closes; the daemon holds the exit code.
         // A missing exit code means the daemon does not consider the exec finished; reporting

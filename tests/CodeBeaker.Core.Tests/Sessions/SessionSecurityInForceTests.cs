@@ -64,6 +64,23 @@ public sealed class SessionSecurityInForceTests
     }
 
     [Fact]
+    public async Task AnArchive_GoesWhereCommandsMayWrite()
+    {
+        var environment = Environment();
+        environment
+            .Setup(e => e.ImportArchiveAsync(It.IsAny<Stream>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(CommandResult.Ok());
+        var manager = Manager(new InMemorySessionStore(), environment);
+        var session = await manager.CreateSessionAsync(Config(new()), Cancellation);
+
+        (await manager.ImportArchiveAsync(session.SessionId, new MemoryStream(), "/etc", Cancellation)).Success.Should().BeFalse();
+        (await manager.ImportArchiveAsync(session.SessionId, new MemoryStream(), "/workspace/in", Cancellation)).Success.Should().BeTrue();
+
+        environment.Verify(e => e.ImportArchiveAsync(It.IsAny<Stream>(), "/workspace/in", It.IsAny<CancellationToken>()), Times.Once);
+        environment.Verify(e => e.ImportArchiveAsync(It.IsAny<Stream>(), "/etc", It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
     public async Task ASessionThatAsksForNothing_IsNotHeldBack()
     {
         var manager = Manager(new InMemorySessionStore(), Environment());

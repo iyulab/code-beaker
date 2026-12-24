@@ -1,3 +1,4 @@
+using System.Formats.Tar;
 using System.IO.Enumeration;
 using CodeBeaker.Commands.Models;
 using CodeBeaker.Commands.Utilities;
@@ -36,6 +37,16 @@ internal sealed class HostFiles(string workspaceDirectory)
             return new WriteFileOutput(command.Path, bytes.Length);
         });
     }
+
+    /// <summary>An entry, or the target of a link, outside the destination makes it fail.</summary>
+    public Task<CommandResult> ImportAsync(Stream archive, string destination, CancellationToken cancellationToken) =>
+        TryAsync("import the archive", async () =>
+        {
+            var directory = Resolve(destination);
+            Directory.CreateDirectory(directory);
+            await TarFile.ExtractToDirectoryAsync(archive, directory, overwriteFiles: true, cancellationToken);
+            return new { path = destination };
+        });
 
     public Task<CommandResult> ReadAsync(ReadFileCommand command, CancellationToken cancellationToken) =>
         TryAsync("read file", async () =>
@@ -134,7 +145,7 @@ internal sealed class HostFiles(string workspaceDirectory)
         {
             return CommandResult.Ok(await work());
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidDataException)
         {
             return CommandResult.Fail($"Failed to {action}: {ex.Message}");
         }

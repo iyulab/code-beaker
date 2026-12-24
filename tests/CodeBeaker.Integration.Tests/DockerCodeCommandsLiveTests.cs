@@ -1,3 +1,5 @@
+using System.Formats.Tar;
+using System.Security.Cryptography;
 using CodeBeaker.Commands.Models;
 using CodeBeaker.Core.Interfaces;
 using CodeBeaker.Integration.Tests.TestHelpers;
@@ -58,6 +60,47 @@ public sealed class DockerCodeCommandsLiveTests
 
         var run = await environment.ExecuteAsync(new ExecuteCodeCommand { Code = code }, TestContext.Current.CancellationToken);
         Assert.Equal(expected, Assert.IsType<ShellCommandOutput>(run.Result).Stdout.Trim());
+    }
+
+    /// <summary>
+    /// Larger than any buffer on the way, so it is streamed; and what the session's own user may change
+    /// afterwards, whoever packed it.
+    /// </summary>
+    [Fact]
+    public async Task AnArchive_IsUnpackedAsTheSessionsUser()
+    {
+        await using var environment = await OpenAsync("python");
+        var content = new byte[20_000_000];
+        new Random(1).NextBytes(content);
+        using var archive = new MemoryStream();
+        await using (var writer = new TarWriter(archive, leaveOpen: true))
+        {
+            await writer.WriteEntryAsync(
+                new PaxTarEntry(TarEntryType.RegularFile, "data/big.bin") { DataStream = new MemoryStream(content), Uid = 12345, Gid = 12345 },
+                TestContext.Current.CancellationToken);
+        }
+
+        archive.Position = 0;
+        var import = await environment.ImportArchiveAsync(archive, "/workspace/in", TestContext.Current.CancellationToken);
+        Assert.True(import.Success, import.Error);
+
+        var check = await environment.ExecuteAsync(
+            new ExecuteShellCommand { CommandName = "sh", Args = ["-c", "sha256sum < in/data/big.bin && echo more >> in/data/big.bin"] },
+            TestContext.Current.CancellationToken);
+        var output = Assert.IsType<ShellCommandOutput>(check.Result);
+        Assert.Equal((0, Convert.ToHexStringLower(SHA256.HashData(content))), (output.ExitCode, output.Stdout[..64]));
+    }
+
+    [Fact]
+    public async Task WhatIsNoArchive_IsRefusedWithTheReason()
+    {
+        await using var environment = await OpenAsync("python");
+
+        var import = await environment.ImportArchiveAsync(
+            new MemoryStream(new byte[1_000_000].Select((_, i) => (byte)(i % 251 + 1)).ToArray()), "/workspace", TestContext.Current.CancellationToken);
+
+        Assert.False(import.Success);
+        Assert.Contains("tar", import.Error);
     }
 
     /// <summary>
