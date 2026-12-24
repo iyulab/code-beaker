@@ -1,0 +1,10 @@
+*
+!Directory.Build.props
+!Directory.Packages.props
+!NuGet.Config
+!global.json
+!README.md
+!src
+**/bin
+**/obj
+**/logs

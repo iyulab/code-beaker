@@ -20,12 +20,20 @@ in minor releases, and this file is where a consumer finds out about them.
   `DockerRuntimeOptions.KeepCapabilities`, `AllowPrivilegeEscalation` or
   `DefaultMaxProcesses` (`Docker:…` in the API server); a session's own
   `ResourceLimits.MaxProcesses` still wins over the default.
+- `docker-compose.yml` starts the API server: the Dockerfile it named was missing. It
+  publishes the port on `127.0.0.1` only, because the server has no authentication of
+  its own and holds the Docker socket.
 
 ### Fixed
 
 - With Redis as the session store, listing sessions failed while a session was being
   created: the lock of that creation was read as a session. Expired sessions were not
   cleaned up and memory limits not enforced in such a moment.
+
+### Removed
+
+- The Helm chart and the Kubernetes manifests. They deployed a worker that no longer
+  exists and images that were never published.
 
 ## [0.5.0]
 

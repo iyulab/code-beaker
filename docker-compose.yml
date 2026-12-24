@@ -1,53 +1,33 @@
-version: '3.8'
-
+# The API server with Redis as its session store. Sessions run in containers of the Docker host itself, next to
+# these two, from the published runtime images.
 services:
-  # Redis for distributed session storage
   redis:
     image: redis:7-alpine
-    container_name: codebeaker-redis
-    ports:
-      - "6379:6379"
     command: redis-server --appendonly yes
     volumes:
       - redis-data:/data
-    networks:
-      - codebeaker-network
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
+      interval: 5s
       timeout: 3s
-      retries: 3
+      retries: 5
 
   api:
     build:
       context: .
       dockerfile: src/CodeBeaker.API/Dockerfile
-    container_name: codebeaker-api
+    # The server has no authentication of its own and holds the Docker socket, so whoever reaches this port controls
+    # the Docker host. Put something that authenticates in front of it before you publish it beyond this machine.
     ports:
-      - "5000:8080"
+      - "127.0.0.1:5000:8080"
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ASPNETCORE_URLS=http://+:8080
-      - Redis__ConnectionString=redis:6379
+      ASPNETCORE_HTTP_PORTS: "8080"
+      Redis__ConnectionString: redis:6379
     volumes:
-      - codebeaker-data:/data
-    networks:
-      - codebeaker-network
+      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       redis:
         condition: service_healthy
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
 
 volumes:
-  codebeaker-data:
-    driver: local
   redis-data:
-    driver: local
-
-networks:
-  codebeaker-network:
-    driver: bridge

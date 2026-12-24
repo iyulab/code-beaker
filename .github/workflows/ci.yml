@@ -182,6 +182,20 @@ jobs:
           exit 1
         fi
 
+    # On the images built above: those of a version being released are not published yet.
+    - name: Run a command through the docker-compose stack
+      run: |
+        cat > "$RUNNER_TEMP/local-images.yml" <<'YAML'
+        services:
+          api:
+            environment:
+              Docker__ImageRegistry: ""
+              Docker__ImageTag: latest
+        YAML
+        docker compose -f docker-compose.yml -f "$RUNNER_TEMP/local-images.yml" up -d --build
+        scripts/smoke-compose.sh || { docker compose logs api; exit 1; }
+        docker compose down -v
+
   # Job 2: 코드 품질 분석
   #
   # Runs independently of `build-and-test`: it restores and builds on its own,
