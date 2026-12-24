@@ -23,7 +23,7 @@ public sealed class SessionJsonRpcTests
     private static async Task SkipIfDockerImagesUnavailableAsync()
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
     }
 
     public SessionJsonRpcTests()
@@ -44,7 +44,7 @@ public sealed class SessionJsonRpcTests
         _router.RegisterHandler(new SessionListHandler(_sessionManager));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task SessionCreate_ShouldReturnSessionInfo()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -64,7 +64,7 @@ public sealed class SessionJsonRpcTests
         };
 
         // Act
-        var response = await _router.ProcessRequestAsync(request);
+        var response = await _router.ProcessRequestAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(response);
@@ -85,10 +85,10 @@ public sealed class SessionJsonRpcTests
             Method = "session.close",
             Params = new { sessionId = sessionId.GetString() }
         };
-        await _router.ProcessRequestAsync(closeRequest);
+        await _router.ProcessRequestAsync(closeRequest, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task SessionExecute_ShouldExecuteCommand()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -103,7 +103,7 @@ public sealed class SessionJsonRpcTests
             Params = new { language = "python" }
         };
 
-        var createResponse = await _router.ProcessRequestAsync(createRequest);
+        var createResponse = await _router.ProcessRequestAsync(createRequest, TestContext.Current.CancellationToken);
         var createJson = JsonSerializer.Serialize(createResponse!.Result);
         var createResult = JsonSerializer.Deserialize<JsonElement>(createJson);
         var sessionId = createResult.GetProperty("sessionId").GetString();
@@ -128,7 +128,7 @@ public sealed class SessionJsonRpcTests
         };
 
         // Act
-        var executeResponse = await _router.ProcessRequestAsync(executeRequest);
+        var executeResponse = await _router.ProcessRequestAsync(executeRequest, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(executeResponse);
@@ -148,10 +148,10 @@ public sealed class SessionJsonRpcTests
             Method = "session.close",
             Params = new { sessionId }
         };
-        await _router.ProcessRequestAsync(closeRequest);
+        await _router.ProcessRequestAsync(closeRequest, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task SessionList_ShouldReturnActiveSessions()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -174,8 +174,8 @@ public sealed class SessionJsonRpcTests
             Params = new { language = "javascript" }
         };
 
-        var response1 = await _router.ProcessRequestAsync(create1);
-        var response2 = await _router.ProcessRequestAsync(create2);
+        var response1 = await _router.ProcessRequestAsync(create1, TestContext.Current.CancellationToken);
+        var response2 = await _router.ProcessRequestAsync(create2, TestContext.Current.CancellationToken);
 
         var json1 = JsonSerializer.Serialize(response1!.Result);
         var json2 = JsonSerializer.Serialize(response2!.Result);
@@ -193,7 +193,7 @@ public sealed class SessionJsonRpcTests
             Params = new { }
         };
 
-        var listResponse = await _router.ProcessRequestAsync(listRequest);
+        var listResponse = await _router.ProcessRequestAsync(listRequest, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(listResponse);
@@ -216,7 +216,7 @@ public sealed class SessionJsonRpcTests
             Id = 4,
             Method = "session.close",
             Params = new { sessionId = sessionId1 }
-        });
+        }, TestContext.Current.CancellationToken);
 
         await _router.ProcessRequestAsync(new JsonRpcRequest
         {
@@ -224,10 +224,10 @@ public sealed class SessionJsonRpcTests
             Id = 5,
             Method = "session.close",
             Params = new { sessionId = sessionId2 }
-        });
+        }, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task SessionClose_ShouldCloseSession()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -241,7 +241,7 @@ public sealed class SessionJsonRpcTests
             Params = new { language = "python" }
         };
 
-        var createResponse = await _router.ProcessRequestAsync(createRequest);
+        var createResponse = await _router.ProcessRequestAsync(createRequest, TestContext.Current.CancellationToken);
         var createJson = JsonSerializer.Serialize(createResponse!.Result);
         var createResult = JsonSerializer.Deserialize<JsonElement>(createJson);
         var sessionId = createResult.GetProperty("sessionId").GetString();
@@ -255,7 +255,7 @@ public sealed class SessionJsonRpcTests
             Params = new { sessionId }
         };
 
-        var closeResponse = await _router.ProcessRequestAsync(closeRequest);
+        var closeResponse = await _router.ProcessRequestAsync(closeRequest, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(closeResponse);
@@ -268,12 +268,12 @@ public sealed class SessionJsonRpcTests
         Assert.True(closed.GetBoolean());
 
         // Verify session is closed
-        var session = await _sessionManager.GetSessionAsync(sessionId!);
+        var session = await _sessionManager.GetSessionAsync(sessionId!, TestContext.Current.CancellationToken);
         Assert.Null(session);
     }
 
     /// <summary>The image named in the request has to reach the runtime; it used to be dropped on the way and the session opened.</summary>
-    [SkippableFact]
+    [Fact]
     public async Task SessionCreate_WithAnImageTheHostDoesNotAllow_ShouldReturnError()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -302,7 +302,7 @@ public sealed class SessionJsonRpcTests
         };
 
         // Act
-        var response = await _router.ProcessRequestAsync(request);
+        var response = await _router.ProcessRequestAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(response);
@@ -332,7 +332,7 @@ public sealed class SessionJsonRpcTests
         };
 
         // Act
-        var response = await _router.ProcessRequestAsync(request);
+        var response = await _router.ProcessRequestAsync(request, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(response);

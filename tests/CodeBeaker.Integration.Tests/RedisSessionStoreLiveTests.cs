@@ -26,7 +26,7 @@ public sealed class RedisSessionStoreLiveTests : IClassFixture<RedisContainerFix
     private RedisSessionStore NewStore(string keyPrefix) =>
         new(_redis.Connection, keyPrefix);
 
-    private void SkipIfUnavailable() => Skip.If(_redis.SkipReason is not null, _redis.SkipReason);
+    private void SkipIfUnavailable() => Assert.SkipWhen(_redis.SkipReason is not null, _redis.SkipReason ?? string.Empty);
 
     private static SessionData NewSession(string id, int idleMinutes = 30, int maxMinutes = 120) => new()
     {
@@ -46,16 +46,16 @@ public sealed class RedisSessionStoreLiveTests : IClassFixture<RedisContainerFix
         }
     };
 
-    [SkippableFact]
+    [Fact]
     public async Task SaveThenGet_RoundTripsThroughTheServer()
     {
         SkipIfUnavailable();
         var store = NewStore($"live:{Guid.NewGuid():N}:");
 
         var saved = NewSession("s-round-trip");
-        await store.SaveSessionAsync(saved);
+        await store.SaveSessionAsync(saved, TestContext.Current.CancellationToken);
 
-        var loaded = await store.GetSessionAsync("s-round-trip");
+        var loaded = await store.GetSessionAsync("s-round-trip", TestContext.Current.CancellationToken);
 
         Assert.NotNull(loaded);
         Assert.Equal(saved.SessionId, loaded.SessionId);
@@ -67,7 +67,7 @@ public sealed class RedisSessionStoreLiveTests : IClassFixture<RedisContainerFix
         Assert.Equal(saved.CreatedAt, loaded.CreatedAt, TimeSpan.FromSeconds(1));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task SaveSession_LetsTheServerExpireItOnTheShorterLimit()
     {
         SkipIfUnavailable();
@@ -75,7 +75,7 @@ public sealed class RedisSessionStoreLiveTests : IClassFixture<RedisContainerFix
         var store = NewStore(prefix);
 
         // idle 이 max 보다 짧으므로 TTL 은 idle 이어야 한다.
-        await store.SaveSessionAsync(NewSession("s-ttl", idleMinutes: 12, maxMinutes: 240));
+        await store.SaveSessionAsync(NewSession("s-ttl", idleMinutes: 12, maxMinutes: 240), TestContext.Current.CancellationToken);
 
         var ttl = await _redis.Connection.GetDatabase().KeyTimeToLiveAsync($"{prefix}s-ttl");
 
@@ -83,7 +83,7 @@ public sealed class RedisSessionStoreLiveTests : IClassFixture<RedisContainerFix
         Assert.InRange(ttl.Value, TimeSpan.FromMinutes(11), TimeSpan.FromMinutes(12));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ListSessions_ScansOnlyItsOwnPrefix()
     {
         SkipIfUnavailable();
@@ -92,58 +92,58 @@ public sealed class RedisSessionStoreLiveTests : IClassFixture<RedisContainerFix
         var store = NewStore(mine);
         var neighbour = NewStore(theirs);
 
-        await store.SaveSessionAsync(NewSession("a"));
-        await store.SaveSessionAsync(NewSession("b"));
-        await neighbour.SaveSessionAsync(NewSession("c"));
+        await store.SaveSessionAsync(NewSession("a"), TestContext.Current.CancellationToken);
+        await store.SaveSessionAsync(NewSession("b"), TestContext.Current.CancellationToken);
+        await neighbour.SaveSessionAsync(NewSession("c"), TestContext.Current.CancellationToken);
 
-        var listed = await store.ListSessionsAsync();
+        var listed = await store.ListSessionsAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(2, listed.Count);
         Assert.Equal(["a", "b"], listed.Select(s => s.SessionId).OrderBy(id => id));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task RemoveAndExists_AgreeWithTheServer()
     {
         SkipIfUnavailable();
         var store = NewStore($"live:{Guid.NewGuid():N}:");
-        await store.SaveSessionAsync(NewSession("s-remove"));
+        await store.SaveSessionAsync(NewSession("s-remove"), TestContext.Current.CancellationToken);
 
-        Assert.True(await store.ExistsAsync("s-remove"));
-        Assert.True(await store.RemoveSessionAsync("s-remove"));
+        Assert.True(await store.ExistsAsync("s-remove", TestContext.Current.CancellationToken));
+        Assert.True(await store.RemoveSessionAsync("s-remove", TestContext.Current.CancellationToken));
 
-        Assert.False(await store.ExistsAsync("s-remove"));
-        Assert.Null(await store.GetSessionAsync("s-remove"));
+        Assert.False(await store.ExistsAsync("s-remove", TestContext.Current.CancellationToken));
+        Assert.Null(await store.GetSessionAsync("s-remove", TestContext.Current.CancellationToken));
         // 없는 키를 지우는 것은 실패가 아니라 "지운 것이 없음"이다.
-        Assert.False(await store.RemoveSessionAsync("s-remove"));
+        Assert.False(await store.RemoveSessionAsync("s-remove", TestContext.Current.CancellationToken));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task AcquireLock_IsExclusiveWhileHeldAndFreeAfterRelease()
     {
         SkipIfUnavailable();
         var store = NewStore($"live:{Guid.NewGuid():N}:");
 
-        var held = await store.AcquireLockAsync("session-a", TimeSpan.FromSeconds(2));
+        var held = await store.AcquireLockAsync("session-a", TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.NotNull(held);
 
         // 같은 키를 두 번째로 잡으려 하면 타임아웃까지 기다렸다가 실패해야 한다.
-        var blocked = await store.AcquireLockAsync("session-a", TimeSpan.FromMilliseconds(300));
+        var blocked = await store.AcquireLockAsync("session-a", TimeSpan.FromMilliseconds(300), TestContext.Current.CancellationToken);
         Assert.Null(blocked);
 
         // 다른 키는 서로 막지 않는다.
-        var other = await store.AcquireLockAsync("session-b", TimeSpan.FromSeconds(2));
+        var other = await store.AcquireLockAsync("session-b", TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.NotNull(other);
         await other.DisposeAsync();
 
         await held.DisposeAsync();
 
-        var reacquired = await store.AcquireLockAsync("session-a", TimeSpan.FromSeconds(2));
+        var reacquired = await store.AcquireLockAsync("session-a", TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.NotNull(reacquired);
         await reacquired.DisposeAsync();
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ReleasingLock_LeavesALockTakenByAnotherHolderAlone()
     {
         SkipIfUnavailable();
@@ -151,7 +151,7 @@ public sealed class RedisSessionStoreLiveTests : IClassFixture<RedisContainerFix
         var store = NewStore(prefix);
         var key = $"{prefix}lock:session-c";
 
-        var held = await store.AcquireLockAsync("session-c", TimeSpan.FromSeconds(2));
+        var held = await store.AcquireLockAsync("session-c", TimeSpan.FromSeconds(2), TestContext.Current.CancellationToken);
         Assert.NotNull(held);
 
         // 락이 만료된 뒤 다른 인스턴스가 같은 키를 잡은 상황을 만든다. 원래 소유자의

@@ -44,10 +44,10 @@ public sealed class BunRuntimeTests
         Assert.True(capabilities.SupportsNetworkAccess);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CreateEnvironmentAsync_ShouldCreateEnvironment()
     {
-        Skip.IfNot(await _runtime.IsAvailableAsync(), "Bun is not installed.");
+        Assert.SkipUnless(await _runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Bun is not installed.");
 
         // Arrange
         var config = new RuntimeConfig
@@ -65,7 +65,7 @@ public sealed class BunRuntimeTests
         try
         {
             // Act
-            var environment = await _runtime.CreateEnvironmentAsync(config);
+            var environment = await _runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             // Assert
             Assert.NotNull(environment);
@@ -85,10 +85,10 @@ public sealed class BunRuntimeTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ExecuteCodeCommand_ShouldRunJavaScript()
     {
-        Skip.IfNot(await _runtime.IsAvailableAsync(), "Bun is not installed.");
+        Assert.SkipUnless(await _runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Bun is not installed.");
 
         // Arrange
         var config = new RuntimeConfig
@@ -99,7 +99,7 @@ public sealed class BunRuntimeTests
 
         try
         {
-            var environment = await _runtime.CreateEnvironmentAsync(config);
+            var environment = await _runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             var command = new ExecuteCodeCommand
             {
@@ -110,7 +110,7 @@ public sealed class BunRuntimeTests
             };
 
             // Act
-            var result = await environment.ExecuteAsync(command);
+            var result = await environment.ExecuteAsync(command, TestContext.Current.CancellationToken);
 
             // Assert
             Assert.True(result.Success, result.Error);
@@ -128,10 +128,10 @@ public sealed class BunRuntimeTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ExecuteCodeCommand_ShouldRunTypeScript()
     {
-        Skip.IfNot(await _runtime.IsAvailableAsync(), "Bun is not installed.");
+        Assert.SkipUnless(await _runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Bun is not installed.");
 
         // Arrange
         var config = new RuntimeConfig
@@ -142,7 +142,7 @@ public sealed class BunRuntimeTests
 
         try
         {
-            var environment = await _runtime.CreateEnvironmentAsync(config);
+            var environment = await _runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             var command = new ExecuteCodeCommand
             {
@@ -153,7 +153,7 @@ public sealed class BunRuntimeTests
             };
 
             // Act
-            var result = await environment.ExecuteAsync(command);
+            var result = await environment.ExecuteAsync(command, TestContext.Current.CancellationToken);
 
             // Assert
             Assert.True(result.Success, result.Error);
@@ -171,10 +171,10 @@ public sealed class BunRuntimeTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task WriteAndReadFile_ShouldMaintainFilesystemState()
     {
-        Skip.IfNot(await _runtime.IsAvailableAsync(), "Bun is not installed.");
+        Assert.SkipUnless(await _runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Bun is not installed.");
 
         // Arrange
         var config = new RuntimeConfig
@@ -185,7 +185,7 @@ public sealed class BunRuntimeTests
 
         try
         {
-            var environment = await _runtime.CreateEnvironmentAsync(config);
+            var environment = await _runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             var writeCommand = new WriteFileCommand
             {
@@ -195,7 +195,7 @@ public sealed class BunRuntimeTests
             };
 
             // Act - Write
-            var writeResult = await environment.ExecuteAsync(writeCommand);
+            var writeResult = await environment.ExecuteAsync(writeCommand, TestContext.Current.CancellationToken);
             Assert.True(writeResult.Success, writeResult.Error);
 
             var readCommand = new ReadFileCommand
@@ -204,7 +204,7 @@ public sealed class BunRuntimeTests
             };
 
             // Act - Read
-            var readResult = await environment.ExecuteAsync(readCommand);
+            var readResult = await environment.ExecuteAsync(readCommand, TestContext.Current.CancellationToken);
 
             // Assert
             Assert.True(readResult.Success, readResult.Error);

@@ -19,7 +19,7 @@ public sealed class SessionManagerTests
     private static async Task SkipIfDockerImagesUnavailableAsync()
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
     }
 
     public SessionManagerTests()
@@ -75,7 +75,7 @@ public sealed class SessionManagerTests
         return mock;
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CreateSession_ShouldCreateActiveSession()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -89,7 +89,7 @@ public sealed class SessionManagerTests
         };
 
         // Act
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(session);
@@ -100,20 +100,20 @@ public sealed class SessionManagerTests
         Assert.Equal(0, session.ExecutionCount);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task GetSession_ShouldReturnExistingSession()
     {
         await SkipIfDockerImagesUnavailableAsync();
 
         // Arrange
         var config = new SessionConfig { Language = "python" };
-        var created = await _sessionManager.CreateSessionAsync(config);
+        var created = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         // Act
-        var retrieved = await _sessionManager.GetSessionAsync(created.SessionId);
+        var retrieved = await _sessionManager.GetSessionAsync(created.SessionId, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(retrieved);
@@ -121,27 +121,27 @@ public sealed class SessionManagerTests
         Assert.Equal(created.EnvironmentId, retrieved.EnvironmentId);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(created.SessionId);
+        await _sessionManager.CloseSessionAsync(created.SessionId, TestContext.Current.CancellationToken);
     }
 
     [Fact]
     public async Task GetSession_ShouldReturnNull_ForNonExistentSession()
     {
         // Act
-        var session = await _sessionManager.GetSessionAsync("non-existent-id");
+        var session = await _sessionManager.GetSessionAsync("non-existent-id", TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Null(session);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ExecuteInSession_ShouldExecuteCommand()
     {
         await SkipIfDockerImagesUnavailableAsync();
 
         // Arrange
         var config = new SessionConfig { Language = "python" };
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         var command = new WriteFileCommand
         {
@@ -151,30 +151,30 @@ public sealed class SessionManagerTests
         };
 
         // Act
-        var result = await _sessionManager.ExecuteInSessionAsync(session.SessionId, command);
+        var result = await _sessionManager.ExecuteInSessionAsync(session.SessionId, command, TestContext.Current.CancellationToken);
 
         // Assert — 세션 상태의 정본은 저장소다. CreateSessionAsync 가 돌려준 인스턴스는
         // 생성 시점의 스냅샷이라 이후 실행이 반영되지 않으므로 다시 읽어 확인한다.
         Assert.NotNull(result);
         Assert.True(result.Success);
 
-        var stored = await _sessionManager.GetSessionAsync(session.SessionId);
+        var stored = await _sessionManager.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         Assert.NotNull(stored);
         Assert.Equal(1, stored!.ExecutionCount);
         Assert.Equal(SessionState.Idle, stored.State);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ExecuteInSession_ShouldMaintainFilesystemState()
     {
         await SkipIfDockerImagesUnavailableAsync();
 
         // Arrange
         var config = new SessionConfig { Language = "python" };
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         // Act 1: Write file
         var writeCmd = new WriteFileCommand
@@ -183,36 +183,36 @@ public sealed class SessionManagerTests
             Content = "This should persist",
             Mode = FileWriteMode.Create
         };
-        var writeResult = await _sessionManager.ExecuteInSessionAsync(session.SessionId, writeCmd);
+        var writeResult = await _sessionManager.ExecuteInSessionAsync(session.SessionId, writeCmd, TestContext.Current.CancellationToken);
 
         // Act 2: Read file (in same session)
         var readCmd = new ReadFileCommand
         {
             Path = "/workspace/persistent.txt"
         };
-        var readResult = await _sessionManager.ExecuteInSessionAsync(session.SessionId, readCmd);
+        var readResult = await _sessionManager.ExecuteInSessionAsync(session.SessionId, readCmd, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(writeResult.Success);
         Assert.True(readResult.Success);
 
-        var stored = await _sessionManager.GetSessionAsync(session.SessionId);
+        var stored = await _sessionManager.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         Assert.NotNull(stored);
         Assert.Equal(2, stored!.ExecutionCount);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ExecuteInSession_ShouldThrow_ForClosedSession()
     {
         await SkipIfDockerImagesUnavailableAsync();
 
         // Arrange
         var config = new SessionConfig { Language = "python" };
-        var session = await _sessionManager.CreateSessionAsync(config);
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
 
         var command = new WriteFileCommand
         {
@@ -223,11 +223,11 @@ public sealed class SessionManagerTests
         // Act & Assert
         await Assert.ThrowsAsync<InvalidOperationException>(async () =>
         {
-            await _sessionManager.ExecuteInSessionAsync(session.SessionId, command);
+            await _sessionManager.ExecuteInSessionAsync(session.SessionId, command, TestContext.Current.CancellationToken);
         });
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ListSessions_ShouldReturnAllActiveSessions()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -236,11 +236,11 @@ public sealed class SessionManagerTests
         var config1 = new SessionConfig { Language = "python" };
         var config2 = new SessionConfig { Language = "javascript" };
 
-        var session1 = await _sessionManager.CreateSessionAsync(config1);
-        var session2 = await _sessionManager.CreateSessionAsync(config2);
+        var session1 = await _sessionManager.CreateSessionAsync(config1, TestContext.Current.CancellationToken);
+        var session2 = await _sessionManager.CreateSessionAsync(config2, TestContext.Current.CancellationToken);
 
         // Act
-        var sessions = await _sessionManager.ListSessionsAsync();
+        var sessions = await _sessionManager.ListSessionsAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(sessions);
@@ -249,28 +249,28 @@ public sealed class SessionManagerTests
         Assert.Contains(sessions, s => s.SessionId == session2.SessionId);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session1.SessionId);
-        await _sessionManager.CloseSessionAsync(session2.SessionId);
+        await _sessionManager.CloseSessionAsync(session1.SessionId, TestContext.Current.CancellationToken);
+        await _sessionManager.CloseSessionAsync(session2.SessionId, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CloseSession_ShouldRemoveSession()
     {
         await SkipIfDockerImagesUnavailableAsync();
 
         // Arrange
         var config = new SessionConfig { Language = "python" };
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         // Act
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
 
         // Assert
-        var retrieved = await _sessionManager.GetSessionAsync(session.SessionId);
+        var retrieved = await _sessionManager.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         Assert.Null(retrieved);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CleanupExpiredSessions_ShouldRemoveExpiredSessions()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -283,20 +283,20 @@ public sealed class SessionManagerTests
             MaxLifetimeMinutes = 120
         };
 
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         // Wait for expiry
-        await Task.Delay(100);
+        await Task.Delay(100, TestContext.Current.CancellationToken);
 
         // Act
-        await _sessionManager.CleanupExpiredSessionsAsync();
+        await _sessionManager.CleanupExpiredSessionsAsync(TestContext.Current.CancellationToken);
 
         // Assert
-        var retrieved = await _sessionManager.GetSessionAsync(session.SessionId);
+        var retrieved = await _sessionManager.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         Assert.Null(retrieved);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task UpdateActivity_ShouldPreventTimeout()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -309,7 +309,7 @@ public sealed class SessionManagerTests
             MaxLifetimeMinutes = 120
         };
 
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
         var command = new WriteFileCommand
         {
             Path = "/workspace/test.txt",
@@ -317,14 +317,14 @@ public sealed class SessionManagerTests
         };
 
         // Act: Execute command to update activity
-        await _sessionManager.ExecuteInSessionAsync(session.SessionId, command);
+        await _sessionManager.ExecuteInSessionAsync(session.SessionId, command, TestContext.Current.CancellationToken);
 
         // Assert: Session should still exist
-        var retrieved = await _sessionManager.GetSessionAsync(session.SessionId);
+        var retrieved = await _sessionManager.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         Assert.NotNull(retrieved);
         Assert.Equal(SessionState.Idle, retrieved.State);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
     }
 }

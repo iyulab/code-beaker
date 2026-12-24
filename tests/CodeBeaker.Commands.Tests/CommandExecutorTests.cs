@@ -60,7 +60,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec(findOutput, "");
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert — find prints the starting point first; it is the root, not a child of it,
         // and entries hang under their parent by the container's '/' whatever the host OS.
@@ -90,7 +90,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec(findOutput, "");
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
@@ -109,7 +109,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("", "find: '/nonexistent': No such file or directory", exitCode: 1);
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
@@ -125,7 +125,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("d|4096|1698508800|.", "");
 
         // Act
-        await _executor.ExecuteAsync(command, _testContainerId);
+        await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
@@ -143,7 +143,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("d|4096|1698508800|.", "");
 
         // Act
-        await _executor.ExecuteAsync(command, _testContainerId);
+        await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert — the value survives intact as a single argv element and is spliced nowhere else
         var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
@@ -160,7 +160,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("d|4096|1698508800|.", "");
 
         // Act
-        await _executor.ExecuteAsync(command, _testContainerId);
+        await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
@@ -184,7 +184,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("d|4096|1698508800|/workspace", "");
 
         // Act
-        await _executor.ExecuteAsync(command, _testContainerId);
+        await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
@@ -204,7 +204,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("d|4096|1698508800|.", "");
 
         // Act
-        await _executor.ExecuteAsync(command, _testContainerId);
+        await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
@@ -222,8 +222,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("hello\n", "", exitCode: 0);
 
         // Act
-        var result = await _executor.ExecuteAsync(
-            new ExecuteShellCommand { CommandName = "echo", Args = ["hello"] }, _testContainerId);
+        var result = await _executor.ExecuteAsync(new ExecuteShellCommand { CommandName = "echo", Args = ["hello"] }, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -238,8 +237,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("partial\n", "boom\n", exitCode: 2);
 
         // Act
-        var result = await _executor.ExecuteAsync(
-            new ExecuteShellCommand { CommandName = "sh", Args = ["-c", "exit 2"] }, _testContainerId);
+        var result = await _executor.ExecuteAsync(new ExecuteShellCommand { CommandName = "sh", Args = ["-c", "exit 2"] }, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -254,8 +252,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("", "", exitCode: 3);
 
         // Act
-        var result = await _executor.ExecuteAsync(
-            new ExecuteShellCommand { CommandName = "false" }, _testContainerId);
+        var result = await _executor.ExecuteAsync(new ExecuteShellCommand { CommandName = "false" }, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -270,9 +267,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("out\n", "warn\n", exitCode: 0);
 
         // Act
-        var result = await _executor.ExecuteAsync(
-            new ExecuteShellCommand { CommandName = "sh", Args = ["-c", "echo out; echo warn >&2"] },
-            _testContainerId);
+        var result = await _executor.ExecuteAsync(new ExecuteShellCommand { CommandName = "sh", Args = ["-c", "echo out; echo warn >&2"] }, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeTrue();
@@ -287,8 +282,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExec("out\n", "err\n", exitCode: 1);
 
         // Act
-        var result = await _executor.ExecuteAsync(
-            new ExecuteShellCommand { CommandName = "sh" }, _testContainerId);
+        var result = await _executor.ExecuteAsync(new ExecuteShellCommand { CommandName = "sh" }, _testContainerId, TestContext.Current.CancellationToken);
         using var document = System.Text.Json.JsonDocument.Parse(
             System.Text.Json.JsonSerializer.Serialize(result));
 
@@ -310,8 +304,7 @@ f|9012|1698508800|./subdir/file3.txt";
             .ReturnsAsync(new ContainerExecInspectResponse { ExitCode = null });
 
         // Act
-        var result = await _executor.ExecuteAsync(
-            new ExecuteShellCommand { CommandName = "echo" }, _testContainerId);
+        var result = await _executor.ExecuteAsync(new ExecuteShellCommand { CommandName = "echo" }, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -326,8 +319,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExecFailure();
 
         // Act
-        var result = await _executor.ExecuteAsync(
-            new ExecuteShellCommand { CommandName = "echo" }, _testContainerId);
+        var result = await _executor.ExecuteAsync(new ExecuteShellCommand { CommandName = "echo" }, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Success.Should().BeFalse();
@@ -354,7 +346,7 @@ f|9012|1698508800|./subdir/file3.txt";
         };
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
@@ -384,7 +376,7 @@ f|9012|1698508800|./subdir/file3.txt";
         };
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
@@ -414,7 +406,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExecForFileRead("new.txt", "new content");
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
@@ -434,7 +426,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExecFailure();
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
@@ -471,7 +463,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExecForFileWrite("test.txt");
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
@@ -509,7 +501,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExecForFileRead("test.txt", originalContent);
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
@@ -551,7 +543,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExecFailure();
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();
@@ -581,7 +573,7 @@ f|9012|1698508800|./subdir/file3.txt";
         SetupDockerExecForFileRead("test.txt", originalContent);
 
         // Act
-        var result = await _executor.ExecuteAsync(command, _testContainerId);
+        var result = await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         result.Should().NotBeNull();

@@ -29,7 +29,7 @@ public sealed class SessionImageTests
             Language = "python",
             RuntimePreference = RuntimePreference.Speed,
             DockerImage = "example.test/tools:1",
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.Equal(RuntimeType.Docker, session.RuntimeType);
         Assert.Equal("example.test/tools:1", received?.Image);
@@ -47,11 +47,11 @@ public sealed class SessionImageTests
             Language = "python",
             RuntimeType = RuntimeType.Deno,
             DockerImage = "example.test/tools:1",
-        }));
+        }, TestContext.Current.CancellationToken));
         Assert.False(opened);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ASessionImage_IsRefusedUnlessTheHostAllowsIt()
     {
         await SkipWithoutImagesAsync();
@@ -64,21 +64,20 @@ public sealed class SessionImageTests
         };
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(config));
+            () => DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(config, TestContext.Current.CancellationToken));
         Assert.Contains(nameof(DockerRuntimeOptions.AllowSessionImage), error.Message);
 
         var options = DockerTestHelper.LocalImages;
         options.AllowSessionImage = true;
-        await using var environment = await new DockerRuntime(options).CreateEnvironmentAsync(config);
+        await using var environment = await new DockerRuntime(options).CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
         // `node` exists in the named image and not in the default one for the language.
-        var result = await environment.ExecuteAsync(
-            new CodeBeaker.Commands.Models.ExecuteShellCommand { CommandName = "node", Args = ["--version"] });
+        var result = await environment.ExecuteAsync(new CodeBeaker.Commands.Models.ExecuteShellCommand { CommandName = "node", Args = ["--version"] }, TestContext.Current.CancellationToken);
         Assert.True(result.Success, result.Error);
     }
 
     /// <summary>The first thing a new machine meets when its images are missing, so the message has to say what to set.</summary>
-    [SkippableFact]
+    [Fact]
     public async Task AnImageThatCannotBePulled_NamesTheImageAndTheSetting()
     {
         await SkipWithoutImagesAsync();
@@ -87,7 +86,7 @@ public sealed class SessionImageTests
         var runtime = new DockerRuntime(new DockerRuntimeOptions { ImageRegistry = "localhost:1/none", ImageTag = "v0" });
 
         var error = await Assert.ThrowsAsync<InvalidOperationException>(
-            () => runtime.CreateEnvironmentAsync(new RuntimeConfig { Environment = "python" }));
+            () => runtime.CreateEnvironmentAsync(new RuntimeConfig { Environment = "python" }, TestContext.Current.CancellationToken));
 
         Assert.Contains("localhost:1/none/codebeaker-python:v0", error.Message);
         Assert.Contains("could not be pulled:", error.Message);
@@ -97,7 +96,7 @@ public sealed class SessionImageTests
     private static async Task SkipWithoutImagesAsync()
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
     }
 
     private static IExecutionRuntime Runtime(RuntimeType type, int startupMs, Action<RuntimeConfig> onCreate)

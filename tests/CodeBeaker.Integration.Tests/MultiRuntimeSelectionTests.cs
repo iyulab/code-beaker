@@ -20,7 +20,7 @@ public sealed class MultiRuntimeSelectionTests
     private static async Task SkipIfDockerImagesUnavailableAsync()
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
     }
 
     public MultiRuntimeSelectionTests()
@@ -34,7 +34,7 @@ public sealed class MultiRuntimeSelectionTests
         _sessionManager = new SessionManager(sessionStore, runtimes);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CreateSession_WithDockerRuntimeType_ShouldUseDocker()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -47,7 +47,7 @@ public sealed class MultiRuntimeSelectionTests
         };
 
         // Act
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(session);
@@ -55,7 +55,7 @@ public sealed class MultiRuntimeSelectionTests
         Assert.NotEmpty(session.EnvironmentId);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -69,7 +69,7 @@ public sealed class MultiRuntimeSelectionTests
         };
 
         // Act
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(session);
@@ -77,10 +77,10 @@ public sealed class MultiRuntimeSelectionTests
         Assert.True(session.RuntimeType == RuntimeType.Deno || session.RuntimeType == RuntimeType.Docker);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CreateSession_WithSecurityPreference_ShouldSelectDocker()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -93,7 +93,7 @@ public sealed class MultiRuntimeSelectionTests
         };
 
         // Act
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(session);
@@ -101,7 +101,7 @@ public sealed class MultiRuntimeSelectionTests
         Assert.NotEmpty(session.EnvironmentId);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
     }
 
     [Fact]
@@ -115,7 +115,7 @@ public sealed class MultiRuntimeSelectionTests
         };
 
         // Act
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(session);
@@ -123,10 +123,10 @@ public sealed class MultiRuntimeSelectionTests
         Assert.True(session.RuntimeType == RuntimeType.Deno || session.RuntimeType == RuntimeType.Docker);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CreateSession_WithBalancedPreference_ShouldSelectAppropriateRuntime()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -139,7 +139,7 @@ public sealed class MultiRuntimeSelectionTests
         };
 
         // Act
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(session);
@@ -147,10 +147,10 @@ public sealed class MultiRuntimeSelectionTests
         Assert.NotEmpty(session.EnvironmentId);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ExecuteInSession_WithDockerRuntime_ShouldExecuteSuccessfully()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -162,7 +162,7 @@ public sealed class MultiRuntimeSelectionTests
             RuntimeType = RuntimeType.Docker
         };
 
-        var session = await _sessionManager.CreateSessionAsync(config);
+        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         var command = new WriteFileCommand
         {
@@ -172,20 +172,20 @@ public sealed class MultiRuntimeSelectionTests
         };
 
         // Act
-        var result = await _sessionManager.ExecuteInSessionAsync(session.SessionId, command);
+        var result = await _sessionManager.ExecuteInSessionAsync(session.SessionId, command, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(result.Success, result.Error);
 
-        var stored = await _sessionManager.GetSessionAsync(session.SessionId);
+        var stored = await _sessionManager.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         Assert.NotNull(stored);
         Assert.Equal(1, stored!.ExecutionCount);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId);
+        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task MultipleRuntimes_ShouldCoexistAndExecuteIndependently()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -204,8 +204,8 @@ public sealed class MultiRuntimeSelectionTests
         };
 
         // Act - Create sessions on different runtimes
-        var dockerSession = await _sessionManager.CreateSessionAsync(dockerConfig);
-        var jsSession = await _sessionManager.CreateSessionAsync(jsConfig);
+        var dockerSession = await _sessionManager.CreateSessionAsync(dockerConfig, TestContext.Current.CancellationToken);
+        var jsSession = await _sessionManager.CreateSessionAsync(jsConfig, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(RuntimeType.Docker, dockerSession.RuntimeType);
@@ -226,14 +226,14 @@ public sealed class MultiRuntimeSelectionTests
             Mode = FileWriteMode.Create
         };
 
-        var dockerResult = await _sessionManager.ExecuteInSessionAsync(dockerSession.SessionId, dockerCmd);
-        var jsResult = await _sessionManager.ExecuteInSessionAsync(jsSession.SessionId, jsCmd);
+        var dockerResult = await _sessionManager.ExecuteInSessionAsync(dockerSession.SessionId, dockerCmd, TestContext.Current.CancellationToken);
+        var jsResult = await _sessionManager.ExecuteInSessionAsync(jsSession.SessionId, jsCmd, TestContext.Current.CancellationToken);
 
         Assert.True(dockerResult.Success);
         Assert.True(jsResult.Success);
 
         // Cleanup
-        await _sessionManager.CloseSessionAsync(dockerSession.SessionId);
-        await _sessionManager.CloseSessionAsync(jsSession.SessionId);
+        await _sessionManager.CloseSessionAsync(dockerSession.SessionId, TestContext.Current.CancellationToken);
+        await _sessionManager.CloseSessionAsync(jsSession.SessionId, TestContext.Current.CancellationToken);
     }
 }

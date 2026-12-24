@@ -48,7 +48,7 @@ public sealed class NativeProcessRuntimeTests
     {
         // 자체 인터프리터가 없으므로 항상 사용 가능 — 명령어 자체의 존재 여부는
         // ExecuteAsync 실행 시점에 판가름 난다.
-        Assert.True(await _runtime.IsAvailableAsync());
+        Assert.True(await _runtime.IsAvailableAsync(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -61,13 +61,13 @@ public sealed class NativeProcessRuntimeTests
             {
                 Environment = "dotnet",
                 WorkspaceDirectory = workspace,
-            });
+            }, TestContext.Current.CancellationToken);
 
             var result = await environment.ExecuteAsync(new ExecuteShellCommand
             {
                 CommandName = "dotnet",
                 Args = ["--version"],
-            });
+            }, TestContext.Current.CancellationToken);
 
             Assert.True(result.Success, result.Error);
             Assert.NotEmpty(Assert.IsType<ShellCommandOutput>(result.Result).Stdout);
@@ -93,13 +93,13 @@ public sealed class NativeProcessRuntimeTests
             {
                 Environment = "dotnet",
                 WorkspaceDirectory = workspace,
-            });
+            }, TestContext.Current.CancellationToken);
 
             var result = await environment.ExecuteAsync(new ExecuteShellCommand
             {
                 CommandName = "dotnet",
                 Args = ["nonexistent-verb-xyz"],
-            });
+            }, TestContext.Current.CancellationToken);
 
             Assert.False(result.Success);
 
@@ -136,7 +136,7 @@ public sealed class NativeProcessRuntimeTests
                 // about speed. A tight limit failed under parallel test load for a reason that had
                 // nothing to do with the deadlock (cmd's echo loop is slow when the machine is busy).
                 ResourceLimits = new ResourceLimits { TimeoutSeconds = 90 },
-            });
+            }, TestContext.Current.CancellationToken);
 
             // ~1MB of stdout — comfortably past any OS pipe buffer size (a few KB to 64KB).
             // The byte count is what this test needs; the loop count is pure cost, so the
@@ -146,7 +146,7 @@ public sealed class NativeProcessRuntimeTests
             var line = new string('x', 500);
             var result = await environment.ExecuteAsync(Shell(
                 $"for /L %i in (1,1,2000) do @echo {line}",
-                $"i=0; while [ $i -lt 2000 ]; do echo {line}; i=$((i+1)); done"));
+                $"i=0; while [ $i -lt 2000 ]; do echo {line}; i=$((i+1)); done"), TestContext.Current.CancellationToken);
 
             Assert.True(result.Success, result.Error);
             Assert.True(Assert.IsType<ShellCommandOutput>(result.Result).Stdout.Length > 800_000);
@@ -175,10 +175,10 @@ public sealed class NativeProcessRuntimeTests
     /// separation is not observable through it. Asserting it there would claim coverage
     /// the test does not have.
     /// </summary>
-    [SkippableFact]
+    [Fact]
     public async Task ExecuteShellCommand_WithAnArgumentContainingSpaces_KeepsItAsOneArgument()
     {
-        Skip.If(OperatingSystem.IsWindows(), "Observes argv separation, which cmd /c does not expose.");
+        Assert.SkipWhen(OperatingSystem.IsWindows(), "Observes argv separation, which cmd /c does not expose.");
 
         var workspace = Path.Combine(Path.GetTempPath(), $"native-test-{Guid.NewGuid():N}");
         try
@@ -188,7 +188,7 @@ public sealed class NativeProcessRuntimeTests
                 Environment = "native",
                 WorkspaceDirectory = workspace,
                 ResourceLimits = new ResourceLimits { TimeoutSeconds = 15 },
-            });
+            }, TestContext.Current.CancellationToken);
 
             // "$1" is the first argument after the one sh takes as $0, so the phrase comes
             // back only if it survived as a single argv element.
@@ -196,7 +196,7 @@ public sealed class NativeProcessRuntimeTests
             {
                 CommandName = "sh",
                 Args = ["-c", "printf %s \"$1\"", "sh", "one two three"],
-            });
+            }, TestContext.Current.CancellationToken);
 
             Assert.True(result.Success, result.Error);
             Assert.Equal("one two three", Assert.IsType<ShellCommandOutput>(result.Result).Stdout);
@@ -228,10 +228,10 @@ public sealed class NativeProcessRuntimeTests
     /// would assert an outcome nobody has observed there. A test that has never run on
     /// the platform it claims to cover is worse than one that says it does not cover it.
     /// </summary>
-    [SkippableFact]
+    [Fact]
     public async Task ExecuteShellCommand_WithDetachedGrandchildStillRunning_TimesOutInsteadOfHangingForever()
     {
-        Skip.IfNot(OperatingSystem.IsWindows(), "Reproduces a Windows handle-inheritance behaviour.");
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Reproduces a Windows handle-inheritance behaviour.");
 
         var workspace = Path.Combine(Path.GetTempPath(), $"native-test-{Guid.NewGuid():N}");
         try
@@ -241,7 +241,7 @@ public sealed class NativeProcessRuntimeTests
                 Environment = "native",
                 WorkspaceDirectory = workspace,
                 ResourceLimits = new ResourceLimits { TimeoutSeconds = 5 },
-            });
+            }, TestContext.Current.CancellationToken);
 
             // "start /b" is meant to launch a detached background process and let the outer
             // "cmd /c" exit immediately — but a continuously-writing, indefinitely-running
@@ -252,7 +252,7 @@ public sealed class NativeProcessRuntimeTests
             {
                 CommandName = "cmd",
                 Args = ["/c", "start /b ping -t 127.0.0.1"],
-            });
+            }, TestContext.Current.CancellationToken);
 
             Assert.False(result.Success);
             Assert.Contains("timeout", result.Error, StringComparison.OrdinalIgnoreCase);
@@ -276,9 +276,9 @@ public sealed class NativeProcessRuntimeTests
         {
             Environment = "dotnet",
             WorkspaceDirectory = workspace,
-        });
+        }, TestContext.Current.CancellationToken);
 
-        var result = await environment.ExecuteAsync(new ReadFileCommand { Path = "whatever.txt" });
+        var result = await environment.ExecuteAsync(new ReadFileCommand { Path = "whatever.txt" }, TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
         Assert.Contains("not supported", result.Error, StringComparison.OrdinalIgnoreCase);

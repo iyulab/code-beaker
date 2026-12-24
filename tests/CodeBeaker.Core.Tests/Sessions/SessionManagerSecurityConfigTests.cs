@@ -54,7 +54,7 @@ public sealed class SessionManagerSecurityConfigTests
             },
         };
 
-        await manager.CreateSessionAsync(config);
+        await manager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         runtime.Verify(r => r.CreateEnvironmentAsync(
             It.Is<RuntimeConfig>(rc =>
@@ -78,7 +78,7 @@ public sealed class SessionManagerSecurityConfigTests
             Security = new SecurityConfig { SandboxRestrictFilesystem = false },
         };
 
-        await manager.CreateSessionAsync(config);
+        await manager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
 
         runtime.Verify(r => r.CreateEnvironmentAsync(
             It.Is<RuntimeConfig>(rc =>

@@ -25,11 +25,11 @@ public class ApiIntegrationTests : IClassFixture<ApiTestFixture>
     public async Task HealthCheck_ShouldReturnHealthy()
     {
         // Act
-        var response = await _client.GetAsync("/health");
+        var response = await _client.GetAsync("/health", TestContext.Current.CancellationToken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
-        var content = await response.Content.ReadAsStringAsync();
+        var content = await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
 
         // New health check returns JSON with detailed status
         content.Should().Contain("\"status\"");
@@ -40,12 +40,12 @@ public class ApiIntegrationTests : IClassFixture<ApiTestFixture>
     public async Task GetLanguages_ShouldReturnAllSupportedLanguages()
     {
         // Act
-        var response = await _client.GetAsync("/api/language");
+        var response = await _client.GetAsync("/api/language", TestContext.Current.CancellationToken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var languages = await response.Content.ReadFromJsonAsync<List<LanguageInfo>>();
+        var languages = await response.Content.ReadFromJsonAsync<List<LanguageInfo>>(cancellationToken: TestContext.Current.CancellationToken);
         languages.Should().NotBeNull();
         languages.Should().HaveCount(4);
         languages.Should().Contain(l => l.Name == "python");
@@ -58,12 +58,12 @@ public class ApiIntegrationTests : IClassFixture<ApiTestFixture>
     public async Task GetLanguage_WithValidName_ShouldReturnLanguage()
     {
         // Act
-        var response = await _client.GetAsync("/api/language/python");
+        var response = await _client.GetAsync("/api/language/python", TestContext.Current.CancellationToken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
 
-        var language = await response.Content.ReadFromJsonAsync<LanguageInfo>();
+        var language = await response.Content.ReadFromJsonAsync<LanguageInfo>(cancellationToken: TestContext.Current.CancellationToken);
         language.Should().NotBeNull();
         language!.Name.Should().Be("python");
         language.DisplayName.Should().Be("Python");
@@ -73,7 +73,7 @@ public class ApiIntegrationTests : IClassFixture<ApiTestFixture>
     public async Task GetLanguage_WithInvalidName_ShouldReturnNotFound()
     {
         // Act
-        var response = await _client.GetAsync("/api/language/invalid");
+        var response = await _client.GetAsync("/api/language/invalid", TestContext.Current.CancellationToken);
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);

@@ -36,10 +36,10 @@ public sealed class SessionReconnectionLiveTests
     private static async Task SkipIfDockerUnavailableAsync()
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task AnotherInstance_ReattachesToTheLiveContainerAndExecutes()
     {
         await SkipIfDockerUnavailableAsync();
@@ -48,32 +48,30 @@ public sealed class SessionReconnectionLiveTests
         {
             Language = "python",
             RuntimeType = RuntimeType.Docker
-        });
+        }, TestContext.Current.CancellationToken);
 
         try
         {
             // 두 번째 인스턴스는 이 세션의 환경을 캐시하고 있지 않다 —
             // 저장된 식별자로 살아있는 컨테이너에 재연결해야만 한다.
-            var revived = await _other.GetSessionAsync(session.SessionId);
+            var revived = await _other.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
 
             Assert.NotNull(revived);
 
             // 재연결이 실제로 일어났는지는 이 인스턴스로 명령이 실행되는지로만 확인할 수 있다
             // (Session.Environment 는 internal 이고, 재구성 실패 시 조용히 null 이 된다).
-            var result = await _other.ExecuteInSessionAsync(
-                session.SessionId,
-                new WriteFileCommand
-                {
-                    Path = "/workspace/reconnected.txt",
-                    Content = "written after reattaching",
-                    Mode = FileWriteMode.Create
-                });
+            var result = await _other.ExecuteInSessionAsync(session.SessionId, new WriteFileCommand
+            {
+                Path = "/workspace/reconnected.txt",
+                Content = "written after reattaching",
+                Mode = FileWriteMode.Create
+            }, TestContext.Current.CancellationToken);
 
             Assert.True(result.Success, result.Error);
         }
         finally
         {
-            await _creator.CloseSessionAsync(session.SessionId);
+            await _creator.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         }
     }
 
@@ -83,7 +81,7 @@ public sealed class SessionReconnectionLiveTests
     /// 지우고 멈춘 컨테이너를 남기면 이번엔 그것을 가리키는 것이 아무것도 없어진다 —
     /// 둘 다 일어나야 실패 경로가 닫힌다. 모의 객체로는 어느 쪽도 확인할 수 없다.
     /// </summary>
-    [SkippableFact]
+    [Fact]
     public async Task AnotherInstance_ClosesTheRecordAndClearsTheRemains_WhenTheContainerIsGone()
     {
         await SkipIfDockerUnavailableAsync();
@@ -94,22 +92,21 @@ public sealed class SessionReconnectionLiveTests
         {
             Language = "python",
             RuntimeType = RuntimeType.Docker
-        });
+        }, TestContext.Current.CancellationToken);
         var containerId = session.EnvironmentId;
 
-        await docker.Containers.StopContainerAsync(
-            containerId, new ContainerStopParameters { WaitBeforeKillSeconds = 5 });
+        await docker.Containers.StopContainerAsync(containerId, new ContainerStopParameters { WaitBeforeKillSeconds = 5 }, TestContext.Current.CancellationToken);
 
-        var revived = await _other.GetSessionAsync(session.SessionId);
+        var revived = await _other.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
 
         Assert.NotNull(revived);
         Assert.Equal(SessionState.Closed, revived!.State);
 
         // 기록이 정리됐다 — 실행할 수 없는 세션이 목록에 남지 않는다.
-        Assert.Null(await _sharedStore.GetSessionAsync(session.SessionId));
+        Assert.Null(await _sharedStore.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken));
 
         // 잔해도 정리됐다 — 기록이 사라진 뒤에도 컨테이너만 남는 일이 없어야 한다.
         await Assert.ThrowsAsync<DockerContainerNotFoundException>(
-            () => docker.Containers.InspectContainerAsync(containerId));
+            () => docker.Containers.InspectContainerAsync(containerId, TestContext.Current.CancellationToken));
     }
 }

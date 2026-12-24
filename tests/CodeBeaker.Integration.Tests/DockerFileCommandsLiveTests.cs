@@ -25,22 +25,22 @@ public sealed class DockerFileCommandsLiveTests
     /// Python and Node.js images once created <c>/workspace</c> as root and then switched user,
     /// so nothing could be written there.
     /// </summary>
-    [SkippableTheory]
+    [Theory]
     [MemberData(nameof(Languages))]
     public async Task WriteFile_IntoTheWorkingDirectory_WorksInEverySandboxImage(string language)
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
 
-        await using var environment = await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(new RuntimeConfig { Environment = language });
+        await using var environment = await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(new RuntimeConfig { Environment = language }, TestContext.Current.CancellationToken);
 
-        var write = await environment.ExecuteAsync(new WriteFileCommand { Path = "probe.txt", Content = language });
+        var write = await environment.ExecuteAsync(new WriteFileCommand { Path = "probe.txt", Content = language }, TestContext.Current.CancellationToken);
 
         Assert.True(write.Success, write.Error);
         Assert.Equal(Sha256(Encoding.UTF8.GetBytes(language)), await Sha256InContainerAsync(environment, "probe.txt"));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task WriteFile_LargerThanAPipeBuffer_LandsIntact()
     {
         await using var environment = await CreateEnvironmentAsync();
@@ -49,61 +49,59 @@ public sealed class DockerFileCommandsLiveTests
         var content = string.Concat(Enumerable.Repeat("0123456789abcdef", 64 * 1024));
 
         var write = await WithTimeout(environment.ExecuteAsync(
-            new WriteFileCommand { Path = "large.txt", Content = content }));
+            new WriteFileCommand { Path = "large.txt", Content = content }, TestContext.Current.CancellationToken));
 
         Assert.True(write.Success, write.Error);
         Assert.Equal(Sha256(Encoding.UTF8.GetBytes(content)), await Sha256InContainerAsync(environment, "large.txt"));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task WriteFile_Append_AddsToTheExistingFile()
     {
         await using var environment = await CreateEnvironmentAsync();
 
-        await environment.ExecuteAsync(new WriteFileCommand { Path = "log.txt", Content = "first\n" });
-        var append = await environment.ExecuteAsync(
-            new WriteFileCommand { Path = "log.txt", Content = "second\n", Mode = FileWriteMode.Append });
+        await environment.ExecuteAsync(new WriteFileCommand { Path = "log.txt", Content = "first\n" }, TestContext.Current.CancellationToken);
+        var append = await environment.ExecuteAsync(new WriteFileCommand { Path = "log.txt", Content = "second\n", Mode = FileWriteMode.Append }, TestContext.Current.CancellationToken);
 
         Assert.True(append.Success, append.Error);
         Assert.Equal(Sha256(Encoding.UTF8.GetBytes("first\nsecond\n")), await Sha256InContainerAsync(environment, "log.txt"));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task WriteFile_Create_ReplacesAnExistingFile()
     {
         await using var environment = await CreateEnvironmentAsync();
 
-        await environment.ExecuteAsync(new WriteFileCommand { Path = "a.txt", Content = "a much longer original\n" });
-        var create = await environment.ExecuteAsync(new WriteFileCommand { Path = "a.txt", Content = "short\n" });
+        await environment.ExecuteAsync(new WriteFileCommand { Path = "a.txt", Content = "a much longer original\n" }, TestContext.Current.CancellationToken);
+        var create = await environment.ExecuteAsync(new WriteFileCommand { Path = "a.txt", Content = "short\n" }, TestContext.Current.CancellationToken);
 
         Assert.True(create.Success, create.Error);
         Assert.Equal(Sha256(Encoding.UTF8.GetBytes("short\n")), await Sha256InContainerAsync(environment, "a.txt"));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task WriteFile_IntoAMissingDirectory_CreatesIt()
     {
         await using var environment = await CreateEnvironmentAsync();
 
-        var write = await environment.ExecuteAsync(
-            new WriteFileCommand { Path = "no/such/dir/file.txt", Content = "x" });
+        var write = await environment.ExecuteAsync(new WriteFileCommand { Path = "no/such/dir/file.txt", Content = "x" }, TestContext.Current.CancellationToken);
 
         Assert.True(write.Success, write.Error);
         Assert.Equal(Sha256(Encoding.UTF8.GetBytes("x")), await Sha256InContainerAsync(environment, "no/such/dir/file.txt"));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task WriteFile_WhereTheSandboxUserCannotWrite_FailsInsteadOfReportingSuccess()
     {
         await using var environment = await CreateEnvironmentAsync();
 
-        var write = await environment.ExecuteAsync(new WriteFileCommand { Path = "/etc/codebeaker-test", Content = "x" });
+        var write = await environment.ExecuteAsync(new WriteFileCommand { Path = "/etc/codebeaker-test", Content = "x" }, TestContext.Current.CancellationToken);
 
         Assert.False(write.Success);
         Assert.Contains("denied", write.Error, StringComparison.OrdinalIgnoreCase);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task WriteFile_Base64_LandsAsTheExactBytes()
     {
         await using var environment = await CreateEnvironmentAsync();
@@ -118,13 +116,13 @@ public sealed class DockerFileCommandsLiveTests
             Path = "blob.bin",
             Content = Convert.ToBase64String(bytes),
             Encoding = FileContentEncoding.Base64
-        }));
+        }, TestContext.Current.CancellationToken));
 
         Assert.True(write.Success, write.Error);
         Assert.Equal(Sha256(bytes), await Sha256InContainerAsync(environment, "blob.bin"));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task WriteFile_Base64_ThatIsNotBase64_FailsWithoutWriting()
     {
         await using var environment = await CreateEnvironmentAsync();
@@ -134,43 +132,43 @@ public sealed class DockerFileCommandsLiveTests
             Path = "bad.bin",
             Content = "not base64!",
             Encoding = FileContentEncoding.Base64
-        });
+        }, TestContext.Current.CancellationToken);
 
         Assert.False(write.Success);
-        var exists = await environment.ExecuteAsync(new ExecuteShellCommand { CommandName = "test", Args = ["-e", "bad.bin"] });
+        var exists = await environment.ExecuteAsync(new ExecuteShellCommand { CommandName = "test", Args = ["-e", "bad.bin"] }, TestContext.Current.CancellationToken);
         Assert.False(exists.Success);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ReadFile_ThatDoesNotExist_FailsInsteadOfReturningEmptyContent()
     {
         await using var environment = await CreateEnvironmentAsync();
 
-        var read = await environment.ExecuteAsync(new ReadFileCommand { Path = "missing.txt" });
+        var read = await environment.ExecuteAsync(new ReadFileCommand { Path = "missing.txt" }, TestContext.Current.CancellationToken);
 
         Assert.False(read.Success);
         Assert.Contains("missing.txt", read.Error);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task WriteFile_PathStartingWithADash_IsTakenAsAPath()
     {
         await using var environment = await CreateEnvironmentAsync();
 
-        var write = await environment.ExecuteAsync(new WriteFileCommand { Path = "--version", Content = "data" });
+        var write = await environment.ExecuteAsync(new WriteFileCommand { Path = "--version", Content = "data" }, TestContext.Current.CancellationToken);
 
         Assert.True(write.Success, write.Error);
         Assert.Equal(Sha256(Encoding.UTF8.GetBytes("data")), await Sha256InContainerAsync(environment, "./--version"));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ListFiles_ReturnsWhatIsThere_AndFailsOnAMissingDirectory()
     {
         await using var environment = await CreateEnvironmentAsync();
-        await environment.ExecuteAsync(new WriteFileCommand { Path = "tree/a.txt", Content = "a" });
+        await environment.ExecuteAsync(new WriteFileCommand { Path = "tree/a.txt", Content = "a" }, TestContext.Current.CancellationToken);
 
-        var listed = await environment.ExecuteAsync(new ListFilesCommand { Path = "tree" });
-        var missing = await environment.ExecuteAsync(new ListFilesCommand { Path = "no-such-dir" });
+        var listed = await environment.ExecuteAsync(new ListFilesCommand { Path = "tree" }, TestContext.Current.CancellationToken);
+        var missing = await environment.ExecuteAsync(new ListFilesCommand { Path = "no-such-dir" }, TestContext.Current.CancellationToken);
 
         Assert.True(listed.Success, listed.Error);
         Assert.Contains("a.txt", System.Text.Json.JsonSerializer.Serialize(listed.Result));
@@ -178,13 +176,13 @@ public sealed class DockerFileCommandsLiveTests
         Assert.Contains("no-such-dir", missing.Error);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CreateDirectory_MakesNestedDirectories_AndNonRecursiveFailsWithoutAParent()
     {
         await using var environment = await CreateEnvironmentAsync();
 
-        var nested = await environment.ExecuteAsync(new CreateDirectoryCommand { Path = "a/b/c" });
-        var orphan = await environment.ExecuteAsync(new CreateDirectoryCommand { Path = "x/y", Recursive = false });
+        var nested = await environment.ExecuteAsync(new CreateDirectoryCommand { Path = "a/b/c" }, TestContext.Current.CancellationToken);
+        var orphan = await environment.ExecuteAsync(new CreateDirectoryCommand { Path = "x/y", Recursive = false }, TestContext.Current.CancellationToken);
 
         Assert.True(nested.Success, nested.Error);
         Assert.True((await ShellAsync(environment, "test", "-d", "a/b/c")).Success);
@@ -192,16 +190,16 @@ public sealed class DockerFileCommandsLiveTests
         Assert.False(string.IsNullOrEmpty(orphan.Error));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CopyFile_Copies_KeepsAnExistingDestinationWithoutOverwrite_AndFailsOnAMissingSource()
     {
         await using var environment = await CreateEnvironmentAsync();
-        await environment.ExecuteAsync(new WriteFileCommand { Path = "src.txt", Content = "source" });
-        await environment.ExecuteAsync(new WriteFileCommand { Path = "kept.txt", Content = "kept" });
+        await environment.ExecuteAsync(new WriteFileCommand { Path = "src.txt", Content = "source" }, TestContext.Current.CancellationToken);
+        await environment.ExecuteAsync(new WriteFileCommand { Path = "kept.txt", Content = "kept" }, TestContext.Current.CancellationToken);
 
-        var copy = await environment.ExecuteAsync(new CopyFileCommand { Source = "src.txt", Destination = "copy.txt" });
-        var noOverwrite = await environment.ExecuteAsync(new CopyFileCommand { Source = "src.txt", Destination = "kept.txt", Overwrite = false });
-        var missing = await environment.ExecuteAsync(new CopyFileCommand { Source = "absent.txt", Destination = "other.txt" });
+        var copy = await environment.ExecuteAsync(new CopyFileCommand { Source = "src.txt", Destination = "copy.txt" }, TestContext.Current.CancellationToken);
+        var noOverwrite = await environment.ExecuteAsync(new CopyFileCommand { Source = "src.txt", Destination = "kept.txt", Overwrite = false }, TestContext.Current.CancellationToken);
+        var missing = await environment.ExecuteAsync(new CopyFileCommand { Source = "absent.txt", Destination = "other.txt" }, TestContext.Current.CancellationToken);
 
         Assert.True(copy.Success, copy.Error);
         Assert.Equal(Sha256(Encoding.UTF8.GetBytes("source")), await Sha256InContainerAsync(environment, "copy.txt"));
@@ -211,30 +209,30 @@ public sealed class DockerFileCommandsLiveTests
         Assert.Contains("absent.txt", missing.Error);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task DiffThenApplyPatch_BetweenFilesInTheContainer_RewritesTheTarget()
     {
         await using var environment = await CreateEnvironmentAsync();
-        await environment.ExecuteAsync(new WriteFileCommand { Path = "before.txt", Content = "one\ntwo\nthree\n" });
-        await environment.ExecuteAsync(new WriteFileCommand { Path = "after.txt", Content = "one\nTWO\nthree\n" });
+        await environment.ExecuteAsync(new WriteFileCommand { Path = "before.txt", Content = "one\ntwo\nthree\n" }, TestContext.Current.CancellationToken);
+        await environment.ExecuteAsync(new WriteFileCommand { Path = "after.txt", Content = "one\nTWO\nthree\n" }, TestContext.Current.CancellationToken);
 
-        var diff = await environment.ExecuteAsync(new DiffCommand { OriginalPath = "before.txt", ModifiedPath = "after.txt" });
+        var diff = await environment.ExecuteAsync(new DiffCommand { OriginalPath = "before.txt", ModifiedPath = "after.txt" }, TestContext.Current.CancellationToken);
         Assert.True(diff.Success, diff.Error);
         var diffResult = Assert.IsType<DiffResult>(diff.Result);
         Assert.False(diffResult.Identical);
 
-        var patch = await environment.ExecuteAsync(new ApplyPatchCommand { Patch = diffResult.Diff, TargetPath = "before.txt" });
+        var patch = await environment.ExecuteAsync(new ApplyPatchCommand { Patch = diffResult.Diff, TargetPath = "before.txt" }, TestContext.Current.CancellationToken);
 
         Assert.True(patch.Success, patch.Error);
         Assert.Equal(Sha256(Encoding.UTF8.GetBytes("one\nTWO\nthree\n")), await Sha256InContainerAsync(environment, "before.txt"));
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task Diff_WithAMissingFile_Fails()
     {
         await using var environment = await CreateEnvironmentAsync();
 
-        var diff = await environment.ExecuteAsync(new DiffCommand { OriginalPath = "absent.txt", ModifiedContent = "x" });
+        var diff = await environment.ExecuteAsync(new DiffCommand { OriginalPath = "absent.txt", ModifiedContent = "x" }, TestContext.Current.CancellationToken);
 
         Assert.False(diff.Success);
     }
@@ -245,7 +243,7 @@ public sealed class DockerFileCommandsLiveTests
     private static async Task<IExecutionEnvironment> CreateEnvironmentAsync()
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
 
         return await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(new RuntimeConfig { Environment = "python" });
     }

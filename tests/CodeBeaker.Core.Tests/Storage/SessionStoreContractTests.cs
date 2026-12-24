@@ -118,8 +118,8 @@ public class SessionStoreContractTests
         var (store, _) = CreateStore(kind);
         var session = NewSession();
 
-        await store.SaveSessionAsync(session);
-        var loaded = await store.GetSessionAsync(session.SessionId);
+        await store.SaveSessionAsync(session, TestContext.Current.CancellationToken);
+        var loaded = await store.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
 
         Assert.NotNull(loaded);
         Assert.Equal(session.SessionId, loaded!.SessionId);
@@ -135,8 +135,8 @@ public class SessionStoreContractTests
     {
         var (store, _) = CreateStore(kind);
 
-        Assert.Null(await store.GetSessionAsync("no-such-session"));
-        Assert.False(await store.ExistsAsync("no-such-session"));
+        Assert.Null(await store.GetSessionAsync("no-such-session", TestContext.Current.CancellationToken));
+        Assert.False(await store.ExistsAsync("no-such-session", TestContext.Current.CancellationToken));
     }
 
     [Theory]
@@ -145,11 +145,11 @@ public class SessionStoreContractTests
     {
         var (store, _) = CreateStore(kind);
         var session = NewSession();
-        await store.SaveSessionAsync(session);
+        await store.SaveSessionAsync(session, TestContext.Current.CancellationToken);
 
-        Assert.True(await store.RemoveSessionAsync(session.SessionId));
-        Assert.Null(await store.GetSessionAsync(session.SessionId));
-        Assert.False(await store.ExistsAsync(session.SessionId));
+        Assert.True(await store.RemoveSessionAsync(session.SessionId, TestContext.Current.CancellationToken));
+        Assert.Null(await store.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken));
+        Assert.False(await store.ExistsAsync(session.SessionId, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
@@ -164,11 +164,11 @@ public class SessionStoreContractTests
         var (store, _) = CreateStore(kind);
         var session = NewSession();
         var before = session.LastActivity;
-        await store.SaveSessionAsync(session);
+        await store.SaveSessionAsync(session, TestContext.Current.CancellationToken);
 
-        await store.UpdateActivityAsync(session.SessionId);
+        await store.UpdateActivityAsync(session.SessionId, TestContext.Current.CancellationToken);
 
-        var loaded = await store.GetSessionAsync(session.SessionId);
+        var loaded = await store.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         Assert.NotNull(loaded);
         Assert.True(loaded!.LastActivity > before);
         Assert.Equal(7, loaded.ExecutionCount);
@@ -182,7 +182,7 @@ public class SessionStoreContractTests
         var store = new RedisSessionStore(fake.Multiplexer);
         var session = NewSession("prefixed");
 
-        await store.SaveSessionAsync(session);
+        await store.SaveSessionAsync(session, TestContext.Current.CancellationToken);
 
         var key = Assert.Single(fake.Values.Keys);
         Assert.Equal("codebeaker:session:prefixed", key);
@@ -197,19 +197,19 @@ public class SessionStoreContractTests
         var fake = new FakeRedis();
         var store = new RedisSessionStore(fake.Multiplexer);
 
-        var first = await store.AcquireLockAsync("resource", TimeSpan.FromMilliseconds(200));
+        var first = await store.AcquireLockAsync("resource", TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
         Assert.NotNull(first);
         Assert.Contains("codebeaker:session:lock:resource", fake.Values.Keys);
 
         // The lock key is taken, so a second acquisition gives up when the timeout elapses.
-        var second = await store.AcquireLockAsync("resource", TimeSpan.FromMilliseconds(100));
+        var second = await store.AcquireLockAsync("resource", TimeSpan.FromMilliseconds(100), TestContext.Current.CancellationToken);
         Assert.Null(second);
 
         // Releasing it hands the lock to the next caller.
         await first!.DisposeAsync();
         Assert.DoesNotContain("codebeaker:session:lock:resource", fake.Values.Keys);
 
-        var third = await store.AcquireLockAsync("resource", TimeSpan.FromMilliseconds(200));
+        var third = await store.AcquireLockAsync("resource", TimeSpan.FromMilliseconds(200), TestContext.Current.CancellationToken);
         Assert.NotNull(third);
     }
 }

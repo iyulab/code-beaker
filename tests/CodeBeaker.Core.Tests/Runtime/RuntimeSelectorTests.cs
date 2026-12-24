@@ -17,7 +17,7 @@ public sealed class RuntimeSelectorTests
         var selector = new RuntimeSelector(Array.Empty<IExecutionRuntime>());
 
         // Act
-        var runtime = await selector.SelectBestRuntimeAsync("unknown");
+        var runtime = await selector.SelectBestRuntimeAsync("unknown", cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Null(runtime);
@@ -33,7 +33,7 @@ public sealed class RuntimeSelectorTests
         var selector = new RuntimeSelector(new[] { slowRuntime.Object, fastRuntime.Object });
 
         // Act
-        var selected = await selector.SelectBestRuntimeAsync("deno", RuntimePreference.Speed);
+        var selected = await selector.SelectBestRuntimeAsync("deno", RuntimePreference.Speed, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(selected);
@@ -51,7 +51,7 @@ public sealed class RuntimeSelectorTests
         var selector = new RuntimeSelector(new[] { lessSecure.Object, moreSecure.Object });
 
         // Act
-        var selected = await selector.SelectBestRuntimeAsync("deno", RuntimePreference.Security);
+        var selected = await selector.SelectBestRuntimeAsync("deno", RuntimePreference.Security, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(selected);
@@ -69,7 +69,7 @@ public sealed class RuntimeSelectorTests
         var selector = new RuntimeSelector(new[] { highMemory.Object, lowMemory.Object });
 
         // Act
-        var selected = await selector.SelectBestRuntimeAsync("deno", RuntimePreference.Memory);
+        var selected = await selector.SelectBestRuntimeAsync("deno", RuntimePreference.Memory, TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(selected);
@@ -87,7 +87,7 @@ public sealed class RuntimeSelectorTests
         var selector = new RuntimeSelector(new[] { unavailable.Object, available.Object });
 
         // Act
-        var selected = await selector.SelectBestRuntimeAsync("deno");
+        var selected = await selector.SelectBestRuntimeAsync("deno", cancellationToken: TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(selected);
@@ -104,7 +104,7 @@ public sealed class RuntimeSelectorTests
         var selector = new RuntimeSelector(new[] { dockerRuntime.Object, denoRuntime.Object });
 
         // Act
-        var selected = await selector.SelectByTypeAsync(RuntimeType.Deno, "deno");
+        var selected = await selector.SelectByTypeAsync(RuntimeType.Deno, "deno", TestContext.Current.CancellationToken);
 
         // Assert
         Assert.NotNull(selected);
@@ -123,7 +123,7 @@ public sealed class RuntimeSelectorTests
         var selector = new RuntimeSelector(new[] { available1.Object, unavailable.Object, available2.Object });
 
         // Act
-        var runtimes = await selector.GetAvailableRuntimesAsync("deno");
+        var runtimes = await selector.GetAvailableRuntimesAsync("deno", TestContext.Current.CancellationToken);
 
         // Assert
         Assert.Equal(2, runtimes.Count);

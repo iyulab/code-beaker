@@ -43,10 +43,10 @@ public sealed class DenoRuntimeTests
         Assert.True(capabilities.SupportsNetworkAccess);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CreateEnvironmentAsync_ShouldCreateEnvironment()
     {
-        Skip.IfNot(await _runtime.IsAvailableAsync(), "Deno is not installed.");
+        Assert.SkipUnless(await _runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Deno is not installed.");
 
         // Arrange
         var config = new RuntimeConfig
@@ -64,7 +64,7 @@ public sealed class DenoRuntimeTests
         try
         {
             // Act
-            var environment = await _runtime.CreateEnvironmentAsync(config);
+            var environment = await _runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             // Assert
             Assert.NotNull(environment);
@@ -84,10 +84,10 @@ public sealed class DenoRuntimeTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ExecuteCodeCommand_ShouldRunTypeScript()
     {
-        Skip.IfNot(await _runtime.IsAvailableAsync(), "Deno is not installed.");
+        Assert.SkipUnless(await _runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Deno is not installed.");
 
         // Arrange
         var config = new RuntimeConfig
@@ -98,7 +98,7 @@ public sealed class DenoRuntimeTests
 
         try
         {
-            var environment = await _runtime.CreateEnvironmentAsync(config);
+            var environment = await _runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             var command = new ExecuteCodeCommand
             {
@@ -109,7 +109,7 @@ public sealed class DenoRuntimeTests
             };
 
             // Act
-            var result = await environment.ExecuteAsync(command);
+            var result = await environment.ExecuteAsync(command, TestContext.Current.CancellationToken);
 
             // Assert
             Assert.True(result.Success, result.Error);
@@ -127,10 +127,10 @@ public sealed class DenoRuntimeTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task WriteAndReadFile_ShouldMaintainFilesystemState()
     {
-        Skip.IfNot(await _runtime.IsAvailableAsync(), "Deno is not installed.");
+        Assert.SkipUnless(await _runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Deno is not installed.");
 
         // Arrange
         var config = new RuntimeConfig
@@ -141,7 +141,7 @@ public sealed class DenoRuntimeTests
 
         try
         {
-            var environment = await _runtime.CreateEnvironmentAsync(config);
+            var environment = await _runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             var writeCommand = new WriteFileCommand
             {
@@ -151,7 +151,7 @@ public sealed class DenoRuntimeTests
             };
 
             // Act - Write
-            var writeResult = await environment.ExecuteAsync(writeCommand);
+            var writeResult = await environment.ExecuteAsync(writeCommand, TestContext.Current.CancellationToken);
             Assert.True(writeResult.Success, writeResult.Error);
 
             var readCommand = new ReadFileCommand
@@ -160,7 +160,7 @@ public sealed class DenoRuntimeTests
             };
 
             // Act - Read
-            var readResult = await environment.ExecuteAsync(readCommand);
+            var readResult = await environment.ExecuteAsync(readCommand, TestContext.Current.CancellationToken);
 
             // Assert
             Assert.True(readResult.Success, readResult.Error);

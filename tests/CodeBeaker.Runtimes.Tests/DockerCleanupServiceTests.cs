@@ -75,7 +75,7 @@ public sealed class DockerCleanupServiceTests
         var (docker, containers) = DockerReturning(
             Container("aaaaaaaaaaaa0", Now.AddHours(-25).UtcDateTime.ToString("o")));
 
-        await ServiceFor(docker).CleanupZombieContainersAsync();
+        await ServiceFor(docker).CleanupZombieContainersAsync(TestContext.Current.CancellationToken);
 
         containers.Verify(
             c => c.RemoveContainerAsync("aaaaaaaaaaaa0", It.IsAny<ContainerRemoveParameters>(), It.IsAny<CancellationToken>()),
@@ -88,7 +88,7 @@ public sealed class DockerCleanupServiceTests
         var (docker, containers) = DockerReturning(
             Container("bbbbbbbbbbbb0", Now.AddHours(-23).UtcDateTime.ToString("o")));
 
-        await ServiceFor(docker).CleanupZombieContainersAsync();
+        await ServiceFor(docker).CleanupZombieContainersAsync(TestContext.Current.CancellationToken);
 
         containers.Verify(
             c => c.RemoveContainerAsync(It.IsAny<string>(), It.IsAny<ContainerRemoveParameters>(), It.IsAny<CancellationToken>()),
@@ -108,7 +108,7 @@ public sealed class DockerCleanupServiceTests
         var (docker, containers) = DockerReturning(
             Container("cccccccccccc0", twentyFiveHoursAgo.ToOffset(TimeSpan.FromHours(9)).ToString("o")));
 
-        await ServiceFor(docker).CleanupZombieContainersAsync();
+        await ServiceFor(docker).CleanupZombieContainersAsync(TestContext.Current.CancellationToken);
 
         containers.Verify(
             c => c.RemoveContainerAsync("cccccccccccc0", It.IsAny<ContainerRemoveParameters>(), It.IsAny<CancellationToken>()),
@@ -124,7 +124,7 @@ public sealed class DockerCleanupServiceTests
             Labels = new Dictionary<string, string> { ["codebeaker.runtime"] = "docker" }
         });
 
-        await ServiceFor(docker).CleanupZombieContainersAsync();
+        await ServiceFor(docker).CleanupZombieContainersAsync(TestContext.Current.CancellationToken);
 
         containers.Verify(
             c => c.RemoveContainerAsync(It.IsAny<string>(), It.IsAny<ContainerRemoveParameters>(), It.IsAny<CancellationToken>()),
@@ -141,7 +141,7 @@ public sealed class DockerCleanupServiceTests
             .Setup(n => n.ListNetworksAsync(It.IsAny<NetworksListParameters>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync([Network("old", Now.AddHours(-25)), Network("new", Now.AddHours(-1))]);
 
-        await ServiceFor(docker).CleanupZombieContainersAsync();
+        await ServiceFor(docker).CleanupZombieContainersAsync(TestContext.Current.CancellationToken);
 
         networks.Verify(n => n.DeleteNetworkAsync("old", It.IsAny<CancellationToken>()), Times.Once);
         networks.Verify(n => n.DeleteNetworkAsync("new", It.IsAny<CancellationToken>()), Times.Never);
@@ -165,7 +165,7 @@ public sealed class DockerCleanupServiceTests
             .Setup(c => c.RemoveContainerAsync("eeeeeeeeeeee0", It.IsAny<ContainerRemoveParameters>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new DockerApiException(System.Net.HttpStatusCode.Conflict, "removal in progress"));
 
-        await ServiceFor(docker).CleanupZombieContainersAsync();
+        await ServiceFor(docker).CleanupZombieContainersAsync(TestContext.Current.CancellationToken);
 
         containers.Verify(
             c => c.RemoveContainerAsync("ffffffffffff0", It.IsAny<ContainerRemoveParameters>(), It.IsAny<CancellationToken>()),

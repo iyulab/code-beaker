@@ -46,11 +46,11 @@ public sealed class ShellArgumentPassingTests
     /// </summary>
     private static string PythonCommand => OperatingSystem.IsWindows() ? "python" : "python3";
 
-    [SkippableFact]
+    [Fact]
     public async Task NodeRuntime_ShellCommand_KeepsAnArgumentContainingSpacesAsOneArgument()
     {
         var runtime = new NodeRuntime();
-        Skip.IfNot(await runtime.IsAvailableAsync(), "Node.js is not installed.");
+        Assert.SkipUnless(await runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Node.js is not installed.");
 
         var output = await RunAsync(
             runtime,
@@ -63,11 +63,11 @@ public sealed class ShellArgumentPassingTests
         Assert.Equal(Phrase, output.Trim());
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task PythonRuntime_ShellCommand_KeepsAnArgumentContainingSpacesAsOneArgument()
     {
         var runtime = new PythonExecutionRuntime();
-        Skip.IfNot(await runtime.IsAvailableAsync(), "Python is not installed.");
+        Assert.SkipUnless(await runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Python is not installed.");
 
         var output = await RunAsync(
             runtime,
@@ -80,11 +80,11 @@ public sealed class ShellArgumentPassingTests
         Assert.Equal(Phrase, output.Trim());
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task DenoRuntime_CodeExecution_SurvivesAWorkspacePathContainingASpace()
     {
         var runtime = new DenoRuntime();
-        Skip.IfNot(await runtime.IsAvailableAsync(), "Deno is not installed.");
+        Assert.SkipUnless(await runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Deno is not installed.");
 
         // Deno builds --allow-read=<workspace> and the script path itself, so nothing the
         // caller passes has to be unusual for the workspace path to reach the process as
@@ -96,11 +96,11 @@ public sealed class ShellArgumentPassingTests
         Assert.Contains(Phrase, output);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task BunRuntime_CodeExecution_SurvivesAWorkspacePathContainingASpace()
     {
         var runtime = new BunRuntime();
-        Skip.IfNot(await runtime.IsAvailableAsync(), "Bun is not installed.");
+        Assert.SkipUnless(await runtime.IsAvailableAsync(TestContext.Current.CancellationToken), "Bun is not installed.");
 
         var output = await RunInSpacedWorkspaceAsync(
             runtime,

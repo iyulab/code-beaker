@@ -115,8 +115,7 @@ public sealed class PublicHttpSurfaceTests : IClassFixture<ApiTestFixture>
                     + "matches it, and a templated path cannot be requested directly");
             }
 
-            var response = await client.SendAsync(
-                new HttpRequestMessage(new HttpMethod(row.Method == "ANY" ? "GET" : row.Method), row.Path));
+            var response = await client.SendAsync(new HttpRequestMessage(new HttpMethod(row.Method == "ANY" ? "GET" : row.Method), row.Path), TestContext.Current.CancellationToken);
 
             response.StatusCode.Should().NotBe(
                 HttpStatusCode.NotFound,

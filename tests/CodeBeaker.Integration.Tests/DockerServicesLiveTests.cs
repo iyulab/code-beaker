@@ -37,7 +37,7 @@ public sealed class DockerServicesLiveTests : IDisposable
 
     public void Dispose() => _docker.Dispose();
 
-    [SkippableTheory]
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task AService_IsReachableFromItsSessionAndRemovedWithIt(bool networkDisabled)
@@ -58,18 +58,18 @@ public sealed class DockerServicesLiveTests : IDisposable
         }
         finally
         {
-            await _sessions.CloseSessionAsync(session.SessionId);
+            await _sessions.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         }
 
         Assert.Empty(await ServicesOfAsync(session));
-        Assert.Empty(await _docker.Networks.ListNetworksAsync(new() { Filters = Of(session) }));
+        Assert.Empty(await _docker.Networks.ListNetworksAsync(new() { Filters = Of(session) }, TestContext.Current.CancellationToken));
     }
 
     /// <summary>
     /// A session without network access must not gain any by starting a service, and the service itself is an
     /// image somebody else built.
     /// </summary>
-    [SkippableFact]
+    [Fact]
     public async Task TheNetworkOfTheServices_LeadsNowhere()
     {
         var session = await OpenAsync(networkDisabled: true);
@@ -83,20 +83,20 @@ public sealed class DockerServicesLiveTests : IDisposable
             Assert.DoesNotContain(
                 routes.Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries).Skip(1),
                 route => route.Split('\t')[1] == "00000000");
-            var network = Assert.Single(await _docker.Networks.ListNetworksAsync(new() { Filters = Of(session) }));
+            var network = Assert.Single(await _docker.Networks.ListNetworksAsync(new() { Filters = Of(session) }, TestContext.Current.CancellationToken));
             Assert.True(network.Internal);
             Assert.NotNull(network.Options);
             Assert.Equal("true", network.Options["com.docker.network.bridge.inhibit_ipv4"]);
-            var service = await _docker.Containers.InspectContainerAsync(Assert.Single(await ServicesOfAsync(session)).ID);
+            var service = await _docker.Containers.InspectContainerAsync(Assert.Single(await ServicesOfAsync(session)).ID, TestContext.Current.CancellationToken);
             Assert.Equal([network.Name], service.NetworkSettings?.Networks?.Keys);
         }
         finally
         {
-            await _sessions.CloseSessionAsync(session.SessionId);
+            await _sessions.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task AServiceTheHostDoesNotOffer_IsRefusedWithTheOnesItDoes()
     {
         var session = await OpenAsync(networkDisabled: true);
@@ -109,11 +109,11 @@ public sealed class DockerServicesLiveTests : IDisposable
         }
         finally
         {
-            await _sessions.CloseSessionAsync(session.SessionId);
+            await _sessions.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         }
     }
 
-    [SkippableTheory]
+    [Theory]
     [InlineData("stops", "it stopped by itself")]
     [InlineData("hangs", "it was not ready within 2 seconds")]
     public async Task AServiceThatDoesNotStart_SaysWhyAndIsNotLeftBehind(string name, string reason)
@@ -141,14 +141,14 @@ public sealed class DockerServicesLiveTests : IDisposable
         }
         finally
         {
-            await _sessions.CloseSessionAsync(session.SessionId);
+            await _sessions.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         }
     }
 
     private async Task<Session> OpenAsync(bool networkDisabled)
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
         return await _sessions.CreateSessionAsync(new SessionConfig
         {
             Language = "python",

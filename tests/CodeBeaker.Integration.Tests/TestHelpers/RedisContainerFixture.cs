@@ -31,7 +31,7 @@ public sealed class RedisContainerFixture : IAsyncLifetime
     /// </summary>
     public IConnectionMultiplexer Connection { get; private set; } = null!;
 
-    public async Task InitializeAsync()
+    public async ValueTask InitializeAsync()
     {
         try
         {
@@ -169,7 +169,7 @@ public sealed class RedisContainerFixture : IAsyncLifetime
         throw new TimeoutException($"Redis did not accept connections within 30s on port {port}.", last);
     }
 
-    public async Task DisposeAsync()
+    public async ValueTask DisposeAsync()
     {
         if (Connection is not null)
         {

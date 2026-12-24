@@ -98,11 +98,11 @@ public sealed class ResourceUsageHistoryTests
 
         var monitor = new EnvironmentResourceMonitor(environment.Object, maxHistorySize: 2);
 
-        await monitor.GetCurrentUsageAsync();
-        await monitor.GetCurrentUsageAsync();
-        await monitor.GetCurrentUsageAsync();
+        await monitor.GetCurrentUsageAsync(TestContext.Current.CancellationToken);
+        await monitor.GetCurrentUsageAsync(TestContext.Current.CancellationToken);
+        await monitor.GetCurrentUsageAsync(TestContext.Current.CancellationToken);
 
-        var history = await monitor.GetUsageHistoryAsync(10);
+        var history = await monitor.GetUsageHistoryAsync(10, TestContext.Current.CancellationToken);
         history.Select(u => u.MemoryUsageBytes).Should().Equal(2, 3);
     }
 }

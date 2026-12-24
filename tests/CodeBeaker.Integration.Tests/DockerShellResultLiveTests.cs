@@ -27,21 +27,19 @@ public sealed class DockerShellResultLiveTests
         { "echo out; echo err >&2", 0, "out", "err" },
     };
 
-    [SkippableTheory]
+    [Theory]
     [MemberData(nameof(Cases))]
     public async Task ShellCommand_ReturnsTheSameResultShape_AsTheOtherRuntimes(
         string script, int exitCode, string stdout, string stderr)
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
 
-        var environment = await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(
-            new RuntimeConfig { Environment = "python" });
+        var environment = await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(new RuntimeConfig { Environment = "python" }, TestContext.Current.CancellationToken);
 
         await using (environment)
         {
-            var result = await environment.ExecuteAsync(
-                new ExecuteShellCommand { CommandName = "sh", Args = ["-c", script] });
+            var result = await environment.ExecuteAsync(new ExecuteShellCommand { CommandName = "sh", Args = ["-c", script] }, TestContext.Current.CancellationToken);
 
             var output = Assert.IsType<ShellCommandOutput>(result.Result);
             Assert.Equal(exitCode, output.ExitCode);
@@ -64,19 +62,17 @@ public sealed class DockerShellResultLiveTests
     /// A shell command's reported duration is how long it ran. A consumer recording tool-call
     /// traces from this runtime saw 0ms on every command.
     /// </summary>
-    [SkippableFact]
+    [Fact]
     public async Task ShellCommand_ReportsHowLongItRan()
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
 
-        var environment = await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(
-            new RuntimeConfig { Environment = "python" });
+        var environment = await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(new RuntimeConfig { Environment = "python" }, TestContext.Current.CancellationToken);
 
         await using (environment)
         {
-            var result = await environment.ExecuteAsync(
-                new ExecuteShellCommand { CommandName = "sh", Args = ["-c", "sleep 1"] });
+            var result = await environment.ExecuteAsync(new ExecuteShellCommand { CommandName = "sh", Args = ["-c", "sleep 1"] }, TestContext.Current.CancellationToken);
 
             Assert.True(result.Success, result.Error);
             Assert.InRange(result.DurationMs, 900, 30_000);

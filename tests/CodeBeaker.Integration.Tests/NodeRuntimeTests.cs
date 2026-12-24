@@ -20,7 +20,7 @@ public class NodeRuntimeTests
         var runtime = new NodeRuntime();
 
         // Act
-        var isAvailable = await runtime.IsAvailableAsync();
+        var isAvailable = await runtime.IsAvailableAsync(TestContext.Current.CancellationToken);
 
         // Assert
         Assert.True(isAvailable, "Node.js should be available on this system");
@@ -62,7 +62,7 @@ public class NodeRuntimeTests
 
         try
         {
-            var environment = await runtime.CreateEnvironmentAsync(config);
+            var environment = await runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             var command = new ExecuteCodeCommand
             {
@@ -70,7 +70,7 @@ public class NodeRuntimeTests
             };
 
             // Act
-            var result = await environment.ExecuteAsync(command);
+            var result = await environment.ExecuteAsync(command, TestContext.Current.CancellationToken);
 
             // Assert
             Assert.True(result.Success, $"Execution should succeed. Error: {result.Error}");
@@ -105,7 +105,7 @@ public class NodeRuntimeTests
 
         try
         {
-            var environment = await runtime.CreateEnvironmentAsync(config);
+            var environment = await runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             var command = new ExecuteCodeCommand
             {
@@ -113,7 +113,7 @@ public class NodeRuntimeTests
             };
 
             // Act
-            var result = await environment.ExecuteAsync(command);
+            var result = await environment.ExecuteAsync(command, TestContext.Current.CancellationToken);
 
             // Assert
             Assert.True(result.Success);
@@ -148,7 +148,7 @@ public class NodeRuntimeTests
 
         try
         {
-            var environment = await runtime.CreateEnvironmentAsync(config);
+            var environment = await runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             var command = new ExecuteCodeCommand
             {
@@ -156,7 +156,7 @@ public class NodeRuntimeTests
             };
 
             // Act
-            var result = await environment.ExecuteAsync(command);
+            var result = await environment.ExecuteAsync(command, TestContext.Current.CancellationToken);
 
             // Assert
             Assert.False(result.Success, "Should fail with reference error");
@@ -192,7 +192,7 @@ public class NodeRuntimeTests
 
         try
         {
-            var environment = await runtime.CreateEnvironmentAsync(config);
+            var environment = await runtime.CreateEnvironmentAsync(config, TestContext.Current.CancellationToken);
 
             // Execute code to have an active process
             var command = new ExecuteCodeCommand
@@ -201,10 +201,10 @@ public class NodeRuntimeTests
             };
 
             // Act
-            var executeTask = environment.ExecuteAsync(command);
+            var executeTask = environment.ExecuteAsync(command, TestContext.Current.CancellationToken);
 
             // Try to get resource usage (may be null if process already finished)
-            var usage = await environment.GetResourceUsageAsync();
+            var usage = await environment.GetResourceUsageAsync(TestContext.Current.CancellationToken);
 
             await executeTask; // Wait for completion
 

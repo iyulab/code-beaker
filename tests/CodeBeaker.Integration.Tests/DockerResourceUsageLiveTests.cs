@@ -18,7 +18,7 @@ public sealed class DockerResourceUsageLiveTests
     private static async Task SkipIfDockerImagesUnavailableAsync()
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
     }
 
     private static async Task WithMonitorAsync(Func<IResourceMonitor, Task> assert)
@@ -34,7 +34,7 @@ public sealed class DockerResourceUsageLiveTests
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task GetCurrentUsage_ReportsLiveMemoryAndCpuCounters()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -55,7 +55,7 @@ public sealed class DockerResourceUsageLiveTests
         });
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task GetCurrentUsage_RecordsEverySnapshotInHistory()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -72,7 +72,7 @@ public sealed class DockerResourceUsageLiveTests
         });
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CheckViolations_ReportsTheMemoryLimitBreachItReadsFromTheContainer()
     {
         await SkipIfDockerImagesUnavailableAsync();
@@ -92,7 +92,7 @@ public sealed class DockerResourceUsageLiveTests
         });
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task CheckViolations_StaysSilentWhileUsageIsUnderTheLimit()
     {
         await SkipIfDockerImagesUnavailableAsync();

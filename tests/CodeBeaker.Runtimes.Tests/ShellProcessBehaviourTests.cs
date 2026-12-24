@@ -26,7 +26,7 @@ public sealed class ShellProcessBehaviourTests
 
     public static TheoryData<string> Runtimes() => new() { "native", "node", "python" };
 
-    [SkippableTheory]
+    [Theory]
     [MemberData(nameof(Runtimes))]
     public async Task ShellCommand_WritingMoreStderrThanThePipeBuffer_DoesNotDeadlock(string runtimeName)
     {
@@ -43,7 +43,7 @@ public sealed class ShellProcessBehaviourTests
         Assert.True(output.Stderr.Length > 800_000);
     }
 
-    [SkippableTheory]
+    [Theory]
     [MemberData(nameof(Runtimes))]
     public async Task ShellCommand_RunningPastTheTimeout_IsKilledAndReportedAsATimeout(string runtimeName)
     {
@@ -58,7 +58,7 @@ public sealed class ShellProcessBehaviourTests
         Assert.InRange(result.DurationMs, 1_000, 20_000);
     }
 
-    [SkippableTheory]
+    [Theory]
     [MemberData(nameof(Runtimes))]
     public async Task ShellCommand_RunsInItsOwnWorkingDirectory_WithItsOwnEnvironment(string runtimeName)
     {
@@ -93,7 +93,7 @@ public sealed class ShellProcessBehaviourTests
             "python" => new PythonExecutionRuntime(),
             _ => throw new ArgumentOutOfRangeException(nameof(runtimeName), runtimeName, null),
         };
-        Skip.IfNot(await runtime.IsAvailableAsync(), $"The {runtimeName} toolchain is not installed.");
+        Assert.SkipUnless(await runtime.IsAvailableAsync(), $"The {runtimeName} toolchain is not installed.");
 
         var workspace = Path.Combine(Path.GetTempPath(), $"shell-behaviour-{Guid.NewGuid():N}");
         try

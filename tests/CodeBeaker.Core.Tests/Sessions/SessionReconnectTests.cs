@@ -207,14 +207,14 @@ public sealed class SessionReconnectTests
         var store = await StoreWith(session);
         var manager = new SessionManager(store, new[] { new ReconnectableFakeRuntime(null) });
 
-        var loaded = await manager.GetSessionAsync(session.SessionId);
+        var loaded = await manager.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
 
         loaded.Should().NotBeNull();
         loaded!.State.Should().Be(SessionState.Closed);
         loaded.Environment.Should().BeNull();
 
         // 기록도 함께 정리된다 — 상태만 바꾸고 남겨 두면 같은 좀비를 다음 조회가 또 만난다.
-        (await store.GetSessionAsync(session.SessionId)).Should().BeNull();
+        (await store.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken)).Should().BeNull();
     }
 
     /// <summary>
@@ -228,11 +228,11 @@ public sealed class SessionReconnectTests
         var runtime = new ReconnectableFakeRuntime(null, new InvalidOperationException("daemon unreachable"));
         var manager = new SessionManager(store, new[] { runtime });
 
-        var loaded = await manager.GetSessionAsync(session.SessionId);
+        var loaded = await manager.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
 
         loaded.Should().NotBeNull();
         loaded!.State.Should().Be(SessionState.Active);
         loaded.Environment.Should().BeNull();
-        (await store.GetSessionAsync(session.SessionId)).Should().NotBeNull();
+        (await store.GetSessionAsync(session.SessionId, TestContext.Current.CancellationToken)).Should().NotBeNull();
     }
 }

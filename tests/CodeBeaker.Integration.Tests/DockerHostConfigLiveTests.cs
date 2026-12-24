@@ -34,7 +34,7 @@ public sealed class DockerHostConfigLiveTests : IDisposable
     private static async Task SkipIfDockerUnavailableAsync()
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
-        Skip.If(reason is not null, reason);
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
     }
 
     private async Task<T> WithSessionAsync<T>(
@@ -52,7 +52,7 @@ public sealed class DockerHostConfigLiveTests : IDisposable
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task DefaultSecurity_ContainerActuallyJoinsBridgeNetwork()
     {
         await SkipIfDockerUnavailableAsync();
@@ -69,29 +69,29 @@ public sealed class DockerHostConfigLiveTests : IDisposable
         Assert.Equal("bridge", networkMode);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task ByDefault_ProcessesHaveNoPrivileges_AndTheirNumberIsBounded()
     {
         await SkipIfDockerUnavailableAsync();
-        var session = await _sessionManager.CreateSessionAsync(new SessionConfig { Language = "python", RuntimeType = RuntimeType.Docker });
+        var session = await _sessionManager.CreateSessionAsync(new SessionConfig { Language = "python", RuntimeType = RuntimeType.Docker }, TestContext.Current.CancellationToken);
         try
         {
             var result = await _sessionManager.ExecuteInSessionAsync(session.SessionId, new ExecuteShellCommand
             {
                 CommandName = "sh",
                 Args = ["-c", "grep -E '^(CapBnd|NoNewPrivs)' /proc/self/status | tr -d ' \\t'; cat /sys/fs/cgroup/pids.max"]
-            });
+            }, TestContext.Current.CancellationToken);
 
             Assert.True(result.Success, result.Error);
             Assert.Equal(["CapBnd:0000000000000000", "NoNewPrivs:1", "4096"], Assert.IsType<ShellCommandOutput>(result.Result).Stdout.Split('\n', StringSplitOptions.RemoveEmptyEntries));
         }
         finally
         {
-            await _sessionManager.CloseSessionAsync(session.SessionId);
+            await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
         }
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task NetworkDisabled_ContainerActuallyHasNoNetwork()
     {
         await SkipIfDockerUnavailableAsync();
@@ -113,7 +113,7 @@ public sealed class DockerHostConfigLiveTests : IDisposable
         Assert.Equal("none", networkMode);
     }
 
-    [SkippableFact]
+    [Fact]
     public async Task MemoryLimit_ReachesTheContainerAsBytes()
     {
         await SkipIfDockerUnavailableAsync();

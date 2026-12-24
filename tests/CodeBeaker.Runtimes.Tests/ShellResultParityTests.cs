@@ -62,12 +62,12 @@ public sealed class ShellResultParityTests
     /// the expensive part for some runtimes (Python builds a virtual environment), and
     /// the scenarios do not depend on each other.
     /// </summary>
-    [SkippableTheory]
+    [Theory]
     [MemberData(nameof(Runtimes))]
     public async Task ShellCommand_ReturnsTheSameResultShape_OnEveryRuntime(string runtimeName)
     {
         var runtime = CreateRuntime(runtimeName);
-        Skip.IfNot(await runtime.IsAvailableAsync(), $"The {runtimeName} toolchain is not installed.");
+        Assert.SkipUnless(await runtime.IsAvailableAsync(TestContext.Current.CancellationToken), $"The {runtimeName} toolchain is not installed.");
 
         var workspace = Path.Combine(Path.GetTempPath(), $"shell-parity-{Guid.NewGuid():N}");
 
@@ -78,7 +78,7 @@ public sealed class ShellResultParityTests
                 Environment = runtime.Name,
                 WorkspaceDirectory = workspace,
                 ResourceLimits = new ResourceLimits { TimeoutSeconds = 60 },
-            });
+            }, TestContext.Current.CancellationToken);
 
             await using (environment)
             {
@@ -88,11 +88,11 @@ public sealed class ShellResultParityTests
                     var commands = BuildCommands(runtimeName, writesStdout, writesStderr, exitCode);
                     foreach (var setup in commands.Setup)
                     {
-                        var setupResult = await environment.ExecuteAsync(setup);
+                        var setupResult = await environment.ExecuteAsync(setup, TestContext.Current.CancellationToken);
                         Assert.True(setupResult.Success, setupResult.Error);
                     }
 
-                    var result = await environment.ExecuteAsync(commands.Shell);
+                    var result = await environment.ExecuteAsync(commands.Shell, TestContext.Current.CancellationToken);
                     var output = result.Result as ShellCommandOutput;
 
                     var expected = new Observed(
