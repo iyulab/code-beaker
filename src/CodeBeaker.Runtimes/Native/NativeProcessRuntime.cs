@@ -1,7 +1,5 @@
-using System.Diagnostics;
-using CodeBeaker.Commands.Models;
 using CodeBeaker.Core.Interfaces;
-using CodeBeaker.Core.Models;
+using CodeBeaker.Runtimes.Host;
 
 namespace CodeBeaker.Runtimes.Native;
 
@@ -34,6 +32,7 @@ public sealed class NativeProcessRuntime : IExecutionRuntime
 
     public RuntimeCapabilities GetCapabilities() => new()
     {
+        SupportedCommands = NativeProcessEnvironment.Commands,
         StartupTimeMs = 10,
         MemoryOverheadMB = 5,
         IsolationLevel = 1,
@@ -49,75 +48,23 @@ public sealed class NativeProcessRuntime : IExecutionRuntime
         RuntimeConfig config,
         CancellationToken cancellationToken = default)
     {
-        if (!Directory.Exists(config.WorkspaceDirectory))
-        {
-            Directory.CreateDirectory(config.WorkspaceDirectory);
-        }
+        Directory.CreateDirectory(config.WorkspaceDirectory);
 
         IExecutionEnvironment environment = new NativeProcessEnvironment(config);
         return Task.FromResult(environment);
     }
 }
 
-public sealed class NativeProcessEnvironment(RuntimeConfig config) : IExecutionEnvironment
+/// <summary>
+/// Shell and file commands, and code in a language this package knows how to start; installing
+/// packages differs per toolchain and is a shell command here.
+/// </summary>
+internal sealed class NativeProcessEnvironment(RuntimeConfig config)
+    : HostProcessEnvironment(config, RuntimeType.NativeProcess)
 {
-    private readonly string _environmentId = Guid.NewGuid().ToString("N")[..12];
-    private EnvironmentState _state = EnvironmentState.Ready;
-    private Process? _currentProcess;
+    public static IReadOnlyList<string> Commands { get; } = CommandTypes.AllExcept("start_service", "install_packages");
 
-    public string EnvironmentId => _environmentId;
-    public RuntimeType RuntimeType => RuntimeType.NativeProcess;
-    public EnvironmentState State => _state;
+    public override IReadOnlyList<string> SupportedCommands => Commands;
 
-    public async Task<CommandResult> ExecuteAsync(Command command, CancellationToken cancellationToken = default)
-    {
-        if (_state == EnvironmentState.Stopped)
-        {
-            throw new InvalidOperationException("Environment is stopped");
-        }
-
-        _state = EnvironmentState.Running;
-
-        try
-        {
-            var result = command switch
-            {
-                ExecuteShellCommand shell => await ExecuteShellAsync(shell, cancellationToken),
-                _ => throw new NotSupportedException(
-                    $"Command type {command.Type} is not supported by the native process runtime — only shell commands run here"),
-            };
-
-            _state = EnvironmentState.Idle;
-            return result;
-        }
-        catch (Exception ex)
-        {
-            _state = EnvironmentState.Error;
-            return new CommandResult { Success = false, Error = ex.Message, DurationMs = 0 };
-        }
-    }
-
-    private Task<CommandResult> ExecuteShellAsync(ExecuteShellCommand command, CancellationToken cancellationToken) =>
-        ShellProcess.RunAsync(
-            command,
-            config.WorkspaceDirectory,
-            config.ResourceLimits?.TimeoutSeconds ?? ShellProcess.DefaultTimeoutSeconds,
-            process => _currentProcess = process,
-            cancellationToken);
-
-    public Task<EnvironmentState> GetStateAsync(CancellationToken cancellationToken = default) => Task.FromResult(_state);
-
-    public Task CleanupAsync(CancellationToken cancellationToken = default)
-    {
-        _currentProcess?.Kill(true);
-        _currentProcess?.Dispose();
-        _currentProcess = null;
-        _state = EnvironmentState.Stopped;
-        return Task.CompletedTask;
-    }
-
-    public async ValueTask DisposeAsync() => await CleanupAsync();
-
-    public Task<ResourceUsage?> GetResourceUsageAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<ResourceUsage?>(null);
+    protected override CodeLaunch? LaunchFor(string language) => CodeLaunch.For(language);
 }

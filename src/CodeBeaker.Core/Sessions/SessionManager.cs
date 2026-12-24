@@ -3,6 +3,7 @@ using CodeBeaker.Commands.Models;
 using CodeBeaker.Core.Interfaces;
 using CodeBeaker.Core.Models;
 using CodeBeaker.Core.Runtime;
+using CodeBeaker.Core.Security;
 
 namespace CodeBeaker.Core.Sessions;
 
@@ -235,13 +236,11 @@ public sealed class SessionManager : ISessionManager
             },
             Permissions = new PermissionSettings
             {
-                // Filesystem access always stays workspace-scoped regardless of
-                // SandboxRestrictFilesystem — DenoRuntime's flag builder only
-                // knows how to emit `--allow-read=<path>` per path, not a bare
-                // `--allow-read` for unrestricted access, so there is no way to
-                // honor SandboxRestrictFilesystem=false yet.
-                AllowRead = new List<string> { "/workspace", "/tmp" },
-                AllowWrite = new List<string> { "/workspace", "/tmp" },
+                // Always the workspace and nothing else, whatever SandboxRestrictFilesystem says:
+                // the permissions name paths, and there is none for "everywhere". Not the host's
+                // temporary directory either — the other sessions' workspaces are in it.
+                AllowRead = [WorkspacePath.Virtual],
+                AllowWrite = [WorkspacePath.Virtual],
                 AllowNet = !security.SandboxDisableNetwork,
                 AllowEnv = false,
                 AllowRun = !security.SandboxDisableShellCommands

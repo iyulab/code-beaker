@@ -53,10 +53,15 @@ public static class InputValidator
             return ValidationResult.Fail("File path cannot be empty");
         }
 
+        // The same text names different files on different systems: '\\' and a drive letter mean
+        // something to Windows and are parts of a name elsewhere. Outside on either reading is outside.
+        var windowsReading = path.Replace('\\', '/');
+        var hasDrive = path is [_, ':', ..];
+
         // Normalize path
         try
         {
-            path = Path.GetFullPath(path);
+            path = WorkspacePath.Resolve(path, workspaceDirectory);
         }
         catch (Exception ex)
         {
@@ -66,8 +71,9 @@ public static class InputValidator
         // Check if path is within workspace (sandbox)
         if (config.SandboxRestrictFilesystem)
         {
-            var normalizedWorkspace = Path.GetFullPath(workspaceDirectory);
-            if (!path.StartsWith(normalizedWorkspace, StringComparison.OrdinalIgnoreCase))
+            if (!WorkspacePath.IsInside(path, workspaceDirectory)
+                || !WorkspacePath.IsInside(WorkspacePath.Resolve(windowsReading, workspaceDirectory), workspaceDirectory)
+                || (hasDrive && !OperatingSystem.IsWindows()))
             {
                 return ValidationResult.Fail("File path must be within workspace directory");
             }

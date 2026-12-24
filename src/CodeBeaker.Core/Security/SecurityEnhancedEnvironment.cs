@@ -1,4 +1,5 @@
 using CodeBeaker.Commands.Models;
+using CodeBeaker.Commands.Utilities;
 using CodeBeaker.Core.Interfaces;
 using CodeBeaker.Core.Models;
 using Microsoft.Extensions.Logging;
@@ -23,6 +24,7 @@ public sealed class SecurityEnhancedEnvironment : IExecutionEnvironment
     public string EnvironmentId => _inner.EnvironmentId;
     public RuntimeType RuntimeType => _inner.RuntimeType;
     public EnvironmentState State => _inner.State;
+    public IReadOnlyList<string> SupportedCommands => _inner.SupportedCommands;
 
     public SecurityEnhancedEnvironment(
         IExecutionEnvironment inner,
@@ -106,6 +108,10 @@ public sealed class SecurityEnhancedEnvironment : IExecutionEnvironment
                         Stdout = InputValidator.SanitizeOutput(shell.Stdout, _security),
                         Stderr = InputValidator.SanitizeOutput(shell.Stderr, _security),
                     },
+                    ReadFileOutput file => file with
+                    {
+                        Content = InputValidator.SanitizeOutput(file.Content, _security),
+                    },
                     var other => other,
                 };
 
@@ -152,6 +158,13 @@ public sealed class SecurityEnhancedEnvironment : IExecutionEnvironment
 
             CreateDirectoryCommand createDir => InputValidator.ValidateFilePath(createDir.Path, _workspaceDirectory, _security),
 
+            ListFilesCommand list => InputValidator.ValidateFilePath(list.Path, _workspaceDirectory, _security),
+
+            DiffCommand diff => ValidateOptionalPaths(diff.OriginalPath, diff.ModifiedPath),
+
+            // The patch itself can name the file it changes.
+            ApplyPatchCommand patch => ValidateOptionalPaths(TextEdits.PatchTarget(patch)),
+
             ExecuteShellCommand shell => InputValidator.ValidateShellCommand(
                 $"{shell.CommandName} {string.Join(" ", shell.Args)}", _security),
 
@@ -160,6 +173,12 @@ public sealed class SecurityEnhancedEnvironment : IExecutionEnvironment
             _ => ValidationResult.Success()
         };
     }
+
+    private ValidationResult ValidateOptionalPaths(params string?[] paths) =>
+        paths
+            .Where(path => !string.IsNullOrEmpty(path))
+            .Select(path => InputValidator.ValidateFilePath(path!, _workspaceDirectory, _security))
+            .FirstOrDefault(result => !result.IsValid) ?? ValidationResult.Success();
 
     private void LogCommandExecution(string sessionId, Command command, CommandResult result)
     {
@@ -178,6 +197,16 @@ public sealed class SecurityEnhancedEnvironment : IExecutionEnvironment
             case ReadFileCommand read:
                 _auditLogger.LogFileOperation(sessionId, _userId, AuditEventType.FileRead,
                     read.Path, result.Success, result.Error);
+                break;
+
+            case ApplyPatchCommand { DryRun: false } patch:
+                _auditLogger.LogFileOperation(sessionId, _userId, AuditEventType.FileWrite,
+                    TextEdits.PatchTarget(patch) ?? string.Empty, result.Success, result.Error);
+                break;
+
+            case CopyFileCommand copy:
+                _auditLogger.LogFileOperation(sessionId, _userId, AuditEventType.FileWrite,
+                    copy.Destination, result.Success, result.Error);
                 break;
 
             case CreateDirectoryCommand createDir:

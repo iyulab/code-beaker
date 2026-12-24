@@ -1,8 +1,6 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using CodeBeaker.Commands.Interfaces;
 using CodeBeaker.Commands.Models;
 using CodeBeaker.Commands.Utilities;
@@ -45,8 +43,12 @@ public sealed class CommandExecutor : ICommandExecutor
                 CopyFileCommand copy => await ExecuteCopyFileAsync(copy, containerId, cancellationToken),
                 ExecuteShellCommand shell => await ExecuteShellAsync(shell, containerId, cancellationToken),
                 ListFilesCommand listFiles => await ExecuteListFilesAsync(listFiles, containerId, cancellationToken),
-                DiffCommand diff => await ExecuteDiffAsync(diff, containerId, cancellationToken),
-                ApplyPatchCommand applyPatch => await ExecuteApplyPatchAsync(applyPatch, containerId, cancellationToken),
+                DiffCommand diff => await TextEdits.DiffAsync(
+                    diff, read => ExecuteReadFileAsync(read, containerId, cancellationToken)),
+                ApplyPatchCommand applyPatch => await TextEdits.ApplyPatchAsync(
+                    applyPatch,
+                    read => ExecuteReadFileAsync(read, containerId, cancellationToken),
+                    write => ExecuteWriteFileAsync(write, containerId, cancellationToken)),
                 _ => throw new NotSupportedException($"Command type {command.Type} not supported")
             };
 
@@ -134,7 +136,7 @@ public sealed class CommandExecutor : ICommandExecutor
 
             var write = await RunExecAsync(containerId, [.. args], cancellationToken, stdin: bytes);
             return write.ExitCode == 0
-                ? CommandResult.Ok(new { path = command.Path, bytes = bytes.Length })
+                ? CommandResult.Ok(new WriteFileOutput(command.Path, bytes.Length))
                 : Failure("write file", write);
         }
         catch (Exception ex)
@@ -155,7 +157,7 @@ public sealed class CommandExecutor : ICommandExecutor
         {
             var read = await RunExecAsync(containerId, ["cat", "--", command.Path], cancellationToken);
             return read.ExitCode == 0
-                ? CommandResult.Ok(new { path = command.Path, content = read.Stdout })
+                ? CommandResult.Ok(new ReadFileOutput(command.Path, read.Stdout))
                 : Failure("read file", read);
         }
         catch (Exception ex)
@@ -293,10 +295,7 @@ public sealed class CommandExecutor : ICommandExecutor
                 return Failure("list files", find);
             }
 
-            // Parse find output and build tree
-            var tree = ParseFindOutput(find.Stdout, command.Path);
-
-            return CommandResult.Ok(new { tree = tree });
+            return CommandResult.Ok(new ListFilesOutput(ParseFindOutput(find.Stdout, command.Path)));
         }
         catch (Exception ex)
         {
@@ -340,273 +339,26 @@ public sealed class CommandExecutor : ICommandExecutor
             args.Add(command.Pattern);
         }
 
-        // Output format: type|size|mtime|path
-        args.Add("-printf");
-        args.Add(@"%y|%s|%T@|%p\n");
+        // Each entry as type|size|mtime|path. stat prints it rather than find's own -printf, which
+        // only GNU find has: an Alpine image's find refuses it.
+        args.AddRange(["-exec", "stat", "-c", "%F|%s|%Y|%n", "{}", "+"]);
 
         return args;
     }
 
     /// <summary>
-    /// Parse find output into tree structure. The paths are the container's, so they are split
-    /// on '/' here rather than with <see cref="Path"/>, whose separator is the host's.
+    /// Reads the lines <see cref="BuildFindArgs"/> asked for into the tree the command returns.
     /// </summary>
-    private static FileTreeNode ParseFindOutput(string output, string rootPath)
-    {
-        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
-        var fileMap = new Dictionary<string, FileTreeNode>(StringComparer.Ordinal);
-
-        // find prints the starting point first, exactly as given, then each entry below it.
-        var rootKey = TrimTrailingSlash(rootPath);
-
-        // Create root node
-        var root = new FileTreeNode
-        {
-            Name = rootKey == "." ? "." : PosixFileName(rootKey),
-            Path = rootPath,
-            Type = FileEntryType.Directory,
-            Size = 0,
-            Modified = DateTime.UtcNow,
-            Children = new List<FileTreeNode>()
-        };
-
-        fileMap[rootKey] = root;
-
-        foreach (var line in lines)
-        {
-            // The path is the last field and may itself contain '|'.
-            var parts = line.Split('|', 4);
-            if (parts.Length != 4) continue;
-
-            var type = parts[0] == "d" ? FileEntryType.Directory : FileEntryType.File;
-            var size = long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var s) ? s : 0;
-            var mtimeSeconds = double.TryParse(parts[2], NumberStyles.Float, CultureInfo.InvariantCulture, out var mt) ? mt : 0;
-            var modified = DateTimeOffset.FromUnixTimeSeconds((long)mtimeSeconds).UtcDateTime;
-            var path = TrimTrailingSlash(parts[3]);
-
-            if (path == rootKey)
-            {
-                // The starting point itself: it is the root, not a child of it.
-                root.Size = size;
-                root.Modified = modified;
-                continue;
-            }
-
-            var node = new FileTreeNode
-            {
-                Name = PosixFileName(path),
-                Path = path,
-                Type = type,
-                Size = size,
-                Modified = modified,
-                Children = type == FileEntryType.Directory ? new List<FileTreeNode>() : null
-            };
-
-            fileMap[path] = node;
-
-            // Add to parent's children; find lists a directory before what is in it.
-            var slash = path.LastIndexOf('/');
-            var parentPath = slash > 0 ? path[..slash] : slash == 0 ? "/" : null;
-            if (parentPath is not null && fileMap.TryGetValue(parentPath, out var parent))
-            {
-                parent.Children?.Add(node);
-            }
-        }
-
-        return root;
-    }
-
-    private static string TrimTrailingSlash(string path) => path.Length > 1 ? path.TrimEnd('/') : path;
-
-    private static string PosixFileName(string path) => path[(path.LastIndexOf('/') + 1)..];
-
-    /// <summary>
-    /// Execute DiffCommand - Generate unified diff
-    /// Phase 14: Runtime Handlers
-    /// </summary>
-    private async Task<CommandResult> ExecuteDiffAsync(
-        DiffCommand command,
-        string containerId,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            string originalContent;
-            string modifiedContent;
-
-            // Get original content
-            if (!string.IsNullOrEmpty(command.OriginalPath))
-            {
-                var readResult = await ExecuteReadFileAsync(
-                    new ReadFileCommand { Path = command.OriginalPath },
-                    containerId,
-                    cancellationToken);
-
-                if (!readResult.Success)
-                {
-                    return CommandResult.Fail($"Failed to read original file: {readResult.Error}");
-                }
-
-                var resultJson = JsonSerializer.Serialize(readResult.Result);
-                var resultObj = JsonSerializer.Deserialize<JsonElement>(resultJson);
-                originalContent = resultObj.GetProperty("content").GetString() ?? "";
-            }
-            else if (!string.IsNullOrEmpty(command.OriginalContent))
-            {
-                originalContent = command.OriginalContent;
-            }
-            else
-            {
-                return CommandResult.Fail("Either OriginalPath or OriginalContent must be provided");
-            }
-
-            // Get modified content
-            if (!string.IsNullOrEmpty(command.ModifiedPath))
-            {
-                var readResult = await ExecuteReadFileAsync(
-                    new ReadFileCommand { Path = command.ModifiedPath },
-                    containerId,
-                    cancellationToken);
-
-                if (!readResult.Success)
-                {
-                    return CommandResult.Fail($"Failed to read modified file: {readResult.Error}");
-                }
-
-                var resultJson = JsonSerializer.Serialize(readResult.Result);
-                var resultObj = JsonSerializer.Deserialize<JsonElement>(resultJson);
-                modifiedContent = resultObj.GetProperty("content").GetString() ?? "";
-            }
-            else if (!string.IsNullOrEmpty(command.ModifiedContent))
-            {
-                modifiedContent = command.ModifiedContent;
-            }
-            else
-            {
-                return CommandResult.Fail("Either ModifiedPath or ModifiedContent must be provided");
-            }
-
-            // Generate diff using DiffGenerator
-            var diff = DiffGenerator.GenerateUnifiedDiff(
-                originalContent,
-                modifiedContent,
-                command.OriginalPath ?? "original",
-                command.ModifiedPath ?? "modified",
-                command.ContextLines);
-
-            var stats = DiffGenerator.CalculateStats(originalContent, modifiedContent);
-
-            var result = new DiffResult
-            {
-                Diff = diff,
-                AddedLines = stats.added,
-                RemovedLines = stats.removed,
-                ModifiedLines = stats.modified,
-                Identical = string.IsNullOrEmpty(diff)
-            };
-
-            return CommandResult.Ok(result);
-        }
-        catch (Exception ex)
-        {
-            return CommandResult.Fail($"Failed to generate diff: {ex.Message}");
-        }
-    }
-
-    /// <summary>
-    /// Execute ApplyPatchCommand - Apply unified diff patch
-    /// Phase 14: Runtime Handlers
-    /// </summary>
-    private async Task<CommandResult> ExecuteApplyPatchAsync(
-        ApplyPatchCommand command,
-        string containerId,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            // Determine target file
-            string targetPath;
-            if (!string.IsNullOrEmpty(command.TargetPath))
-            {
-                targetPath = command.TargetPath;
-            }
-            else
-            {
-                // Extract from patch header
-                var patches = PatchApplicator.ParseUnifiedDiff(command.Patch);
-                if (patches.Count == 0)
-                {
-                    return CommandResult.Fail("No valid patches found in diff");
-                }
-
-                var fileName = patches[0].ModifiedFile;
-                if (command.Strip > 0)
-                {
-                    var parts = fileName.Split('/', '\\');
-                    fileName = string.Join("/", parts.Skip(command.Strip));
-                }
-
-                targetPath = fileName;
-            }
-
-            // Read original content
-            var readResult = await ExecuteReadFileAsync(
-                new ReadFileCommand { Path = targetPath },
-                containerId,
-                cancellationToken);
-
-            if (!readResult.Success)
-            {
-                return CommandResult.Fail($"Target file not found: {targetPath}");
-            }
-
-            var resultJson = JsonSerializer.Serialize(readResult.Result);
-            var resultObj = JsonSerializer.Deserialize<JsonElement>(resultJson);
-            var originalContent = resultObj.GetProperty("content").GetString() ?? "";
-
-            // Apply patch using PatchApplicator
-            var patchResult = PatchApplicator.ApplyPatch(
-                command.Patch,
-                originalContent,
-                command.DryRun);
-
-            // Write modified content if not dry-run and successful
-            if (!command.DryRun && patchResult.Success && !string.IsNullOrEmpty(patchResult.ModifiedContent))
-            {
-                var writeResult = await ExecuteWriteFileAsync(
-                    new WriteFileCommand
-                    {
-                        Path = targetPath,
-                        Content = patchResult.ModifiedContent
-                    },
-                    containerId,
-                    cancellationToken);
-
-                if (!writeResult.Success)
-                {
-                    return CommandResult.Fail($"Failed to write patched file: {writeResult.Error}");
-                }
-            }
-
-            if (patchResult.Success)
-            {
-                return CommandResult.Ok(patchResult);
-            }
-
-            // A patch that does not apply is a failed command, as a shell command's non-zero exit
-            // is; the patch result still travels with it so the caller can see which hunks failed.
-            return new CommandResult
-            {
-                Success = false,
-                Result = patchResult,
-                Error = patchResult.Errors.Count > 0
-                    ? $"Failed to apply patch: {string.Join("; ", patchResult.Errors)}"
-                    : $"Failed to apply patch: {patchResult.HunksFailed} hunk(s) did not apply"
-            };
-        }
-        catch (Exception ex)
-        {
-            return CommandResult.Fail($"Failed to apply patch: {ex.Message}");
-        }
-    }
+    private static FileTreeNode ParseFindOutput(string output, string rootPath) => FileTree.Build(
+        rootPath,
+        from line in output.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+        // The path is the last field and may itself contain '|'.
+        let parts = line.Split('|', 4)
+        where parts.Length == 4
+        select new FileTree.Entry(
+            parts[3],
+            IsDirectory: parts[0] == "directory",
+            long.TryParse(parts[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out var size) ? size : 0,
+            DateTimeOffset.FromUnixTimeSeconds(
+                long.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out var mtime) ? mtime : 0).UtcDateTime));
 }

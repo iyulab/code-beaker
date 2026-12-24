@@ -208,7 +208,7 @@ public sealed class BunRuntimeTests
 
             // Assert
             Assert.True(readResult.Success, readResult.Error);
-            Assert.Equal("Bun filesystem test", readResult.Result?.ToString());
+            Assert.Equal(new ReadFileOutput("test.txt", "Bun filesystem test"), readResult.Result);
 
             // Cleanup
             await environment.DisposeAsync();

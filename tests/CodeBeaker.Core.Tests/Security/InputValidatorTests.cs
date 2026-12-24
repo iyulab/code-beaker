@@ -98,7 +98,7 @@ public sealed class InputValidatorTests
     {
         // Arrange
         var path = string.Empty;
-        var workspace = "D:\\workspace";
+        var workspace = Path.Combine(Path.GetTempPath(), "workspace");
 
         // Act
         var result = InputValidator.ValidateFilePath(path, workspace, _defaultConfig);
@@ -113,7 +113,7 @@ public sealed class InputValidatorTests
     {
         // Arrange
         var path = "../../etc/passwd";
-        var workspace = "D:\\workspace";
+        var workspace = Path.Combine(Path.GetTempPath(), "workspace");
 
         // Act
         var result = InputValidator.ValidateFilePath(path, workspace, _defaultConfig);
@@ -130,8 +130,8 @@ public sealed class InputValidatorTests
     public void ValidateFilePath_ShouldFail_WhenPathOutsideWorkspace()
     {
         // Arrange
-        var path = "D:\\other\\file.txt";
-        var workspace = "D:\\workspace";
+        var path = Path.Combine(Path.GetTempPath(), "other", "file.txt");
+        var workspace = Path.Combine(Path.GetTempPath(), "workspace");
 
         // Act
         var result = InputValidator.ValidateFilePath(path, workspace, _defaultConfig);
@@ -145,7 +145,7 @@ public sealed class InputValidatorTests
     public void ValidateFilePath_ShouldFail_WhenExtensionNotAllowed()
     {
         // Arrange
-        var workspace = "D:\\workspace";
+        var workspace = Path.Combine(Path.GetTempPath(), "workspace");
         var path = Path.Combine(workspace, "file.exe");
 
         // Act
@@ -156,11 +156,30 @@ public sealed class InputValidatorTests
         Assert.Contains("not allowed", result.ErrorMessage);
     }
 
+    /// <summary>
+    /// A relative path starts at the session's workspace, not at the server's own directory, and
+    /// a directory beside the workspace is not in it because its name begins the same way.
+    /// </summary>
+    [Theory]
+    [InlineData("script.js", true)]
+    [InlineData("src/../script.js", true)]
+    [InlineData("/workspace/script.js", true)]
+    [InlineData("/workspace/../script.js", false)]
+    [InlineData("../workspace-of-another/script.js", false)]
+    public void ValidateFilePath_IsAboutTheWorkspace(string path, bool valid)
+    {
+        var workspace = Path.Combine(Path.GetTempPath(), "workspace");
+
+        var result = InputValidator.ValidateFilePath(path, workspace, new SecurityConfig { BlockedPathPatterns = [] });
+
+        Assert.Equal(valid, result.IsValid);
+    }
+
     [Fact]
     public void ValidateFilePath_ShouldSucceed_WithValidPath()
     {
         // Arrange
-        var workspace = "D:\\workspace";
+        var workspace = Path.Combine(Path.GetTempPath(), "workspace");
         var path = Path.Combine(workspace, "script.js");
 
         // Act
@@ -175,7 +194,7 @@ public sealed class InputValidatorTests
     public void ValidateFilePath_ShouldSucceed_WithSubdirectory()
     {
         // Arrange
-        var workspace = "D:\\workspace";
+        var workspace = Path.Combine(Path.GetTempPath(), "workspace");
         var path = Path.Combine(workspace, "subdir", "file.py");
 
         // Act
@@ -462,7 +481,7 @@ public sealed class InputValidatorTests
         {
             AllowedFileExtensions = new List<string> { ".txt" }
         };
-        var workspace = "D:\\workspace";
+        var workspace = Path.Combine(Path.GetTempPath(), "workspace");
         var path = Path.Combine(workspace, "file.js");
 
         // Act
@@ -481,7 +500,7 @@ public sealed class InputValidatorTests
         {
             AllowedFileExtensions = new List<string>()
         };
-        var workspace = "D:\\workspace";
+        var workspace = Path.Combine(Path.GetTempPath(), "workspace");
         var path = Path.Combine(workspace, "file.exe");
 
         // Act

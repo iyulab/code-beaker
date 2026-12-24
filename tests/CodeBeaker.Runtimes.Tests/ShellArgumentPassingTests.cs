@@ -130,12 +130,7 @@ public sealed class ShellArgumentPassingTests
             await environment.DisposeAsync();
 
             Assert.True(result.Success, result.Error);
-            return result.Result switch
-            {
-                ShellCommandOutput shell => shell.Stdout,
-                string output => output,
-                var other => throw new InvalidOperationException($"Unexpected result: {other}"),
-            };
+            return Assert.IsType<ShellCommandOutput>(result.Result).Stdout;
         }
         finally
         {

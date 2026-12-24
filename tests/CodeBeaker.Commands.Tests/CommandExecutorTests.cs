@@ -51,11 +51,11 @@ public class CommandExecutorTests : IDisposable
             MaxDepth = 2
         };
 
-        var findOutput = @"d|4096|1698508800|.
-f|1234|1698508800|./file1.txt
-f|5678|1698508800|./file2.txt
-d|4096|1698508800|./subdir
-f|9012|1698508800|./subdir/file3.txt";
+        var findOutput = @"directory|4096|1698508800|.
+regular file|1234|1698508800|./file1.txt
+regular file|5678|1698508800|./file2.txt
+directory|4096|1698508800|./subdir
+regular file|9012|1698508800|./subdir/file3.txt";
 
         SetupDockerExec(findOutput, "");
 
@@ -86,7 +86,7 @@ f|9012|1698508800|./subdir/file3.txt";
             Recursive = false
         };
 
-        var findOutput = "d|4096|1698508800|.";
+        var findOutput = "directory|4096|1698508800|.";
         SetupDockerExec(findOutput, "");
 
         // Act
@@ -122,7 +122,7 @@ f|9012|1698508800|./subdir/file3.txt";
     {
         // Arrange
         var command = new ListFilesCommand { Path = ".", Recursive = true };
-        SetupDockerExec("d|4096|1698508800|.", "");
+        SetupDockerExec("directory|4096|1698508800|.", "");
 
         // Act
         await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
@@ -130,8 +130,7 @@ f|9012|1698508800|./subdir/file3.txt";
         // Assert
         var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
         cmd[0].Should().Be("find");
-        cmd.Should().NotContain("sh");
-        cmd.Should().NotContain("-c");
+        cmd.Should().NotContain("sh").And.NotContain("bash");
     }
 
     [Fact]
@@ -140,7 +139,7 @@ f|9012|1698508800|./subdir/file3.txt";
         // Arrange
         const string hostilePath = "/workspace; touch /tmp/pwned";
         var command = new ListFilesCommand { Path = hostilePath, Recursive = true };
-        SetupDockerExec("d|4096|1698508800|.", "");
+        SetupDockerExec("directory|4096|1698508800|.", "");
 
         // Act
         await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
@@ -157,7 +156,7 @@ f|9012|1698508800|./subdir/file3.txt";
         // Arrange
         const string hostilePattern = "x'; touch /tmp/pwned; echo '";
         var command = new ListFilesCommand { Path = ".", Recursive = true, Pattern = hostilePattern };
-        SetupDockerExec("d|4096|1698508800|.", "");
+        SetupDockerExec("directory|4096|1698508800|.", "");
 
         // Act
         await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
@@ -181,7 +180,7 @@ f|9012|1698508800|./subdir/file3.txt";
             IncludeHidden = false,
             Pattern = "*.cs"
         };
-        SetupDockerExec("d|4096|1698508800|/workspace", "");
+        SetupDockerExec("directory|4096|1698508800|/workspace", "");
 
         // Act
         await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
@@ -193,7 +192,7 @@ f|9012|1698508800|./subdir/file3.txt";
             "-maxdepth", "3",
             "-not", "-path", "*/.*",
             "-name", "*.cs",
-            "-printf", @"%y|%s|%T@|%p\n");
+            "-exec", "stat", "-c", "%F|%s|%Y|%n", "{}", "+");
     }
 
     [Fact]
@@ -201,14 +200,14 @@ f|9012|1698508800|./subdir/file3.txt";
     {
         // Arrange
         var command = new ListFilesCommand { Path = ".", Recursive = false, IncludeHidden = true };
-        SetupDockerExec("d|4096|1698508800|.", "");
+        SetupDockerExec("directory|4096|1698508800|.", "");
 
         // Act
         await _executor.ExecuteAsync(command, _testContainerId, TestContext.Current.CancellationToken);
 
         // Assert
         var cmd = _execParams.Should().ContainSingle().Subject.Cmd!;
-        cmd.Should().Equal("find", ".", "-maxdepth", "1", "-printf", @"%y|%s|%T@|%p\n");
+        cmd.Should().Equal("find", ".", "-maxdepth", "1", "-exec", "stat", "-c", "%F|%s|%Y|%n", "{}", "+");
     }
 
     #endregion

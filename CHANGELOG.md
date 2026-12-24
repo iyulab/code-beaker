@@ -14,9 +14,34 @@ in minor releases, and this file is where a consumer finds out about them.
 
 - The `codebeaker-dotnet` image carries Node.js 24 with npm, and pnpm and yarn through
   corepack: a .NET project with a web front end calls them while it builds.
+- **`execute` and `install_packages` work in a Docker session.** Code runs in the
+  session's language (Python, JavaScript or TypeScript, Go, C#) and packages are
+  installed with pip, npm, `go get` or `dotnet add package`.
+- **Every runtime takes the file commands** — `write_file`, `read_file`, `create_dir`,
+  `copy_file`, `list_files`, `diff` and `apply_patch`. Node.js and Python sessions took
+  none of them, Deno and Bun three.
+- A session says which commands it takes: `supportedCommands` in the `session.create`
+  response, `Session.SupportedCommands` and `RuntimeCapabilities.SupportedCommands`. An
+  unsupported command's error names the ones that are.
 
 ### Changed
 
+- **`execute` and `install_packages` return what `shell` does**: `{exitCode, stdout, stderr}`
+  instead of standard output as a string, with `error` null on success. `read_file` and
+  `write_file` return `{path, content}` and `{path, bytes}` on every runtime; Deno and Bun
+  returned strings. In .NET these are `ShellCommandOutput`, `ReadFileOutput`,
+  `WriteFileOutput` and `ListFilesOutput`.
+- **`execute`'s `timeout` is honoured**, and unset it means the session's own limit. Its
+  `packages`, `memoryLimit` and `cpuLimit` were never read and are gone: install packages
+  with `install_packages`, and set limits on the session.
+- **Shell commands on Deno and Bun run the program they name.** `deno x` was turned into
+  `deno run x`, and Bun took the program's name for a script in the workspace.
+- A Python session's shell commands use the session's virtual environment, and a session's
+  environment variables reach shell commands on every runtime that runs on the host.
+- Deno code may read and write the session's workspace only, no longer the host's `/tmp`,
+  where other sessions' workspaces are.
+- The environment classes behind the runtimes (`DenoEnvironment`, `NodeEnvironment`, …) are
+  internal; a session is opened through its runtime.
 - **A Docker session's container has no Linux capabilities, cannot gain privileges
   and may have at most 4096 processes and threads.** The published images run as an
   ordinary user and are not affected. In a session image that runs as root
@@ -34,6 +59,13 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ### Fixed
 
+- `list_files` with a `pattern` left out every match that was not at the top, and failed in
+  images whose `find` is not GNU's, such as the Go one.
+- `apply_patch` reported success without writing when the patch removed the file's whole
+  content, and `diff` refused empty content.
+- Path validation read a relative path from the server's own directory instead of the
+  session's workspace, took a directory beside the workspace for a part of it when their
+  names began alike, and did not look at `list_files`, `diff` and `apply_patch`.
 - With Redis as the session store, listing sessions failed while a session was being
   created: the lock of that creation was read as a session. Expired sessions were not
   cleaned up and memory limits not enforced in such a moment.

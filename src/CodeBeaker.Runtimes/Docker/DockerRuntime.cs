@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using CodeBeaker.Commands;
 using CodeBeaker.Commands.Models;
@@ -69,6 +70,7 @@ public sealed class DockerRuntime : IExecutionRuntime, IReconnectableRuntime
     {
         return new RuntimeCapabilities
         {
+            SupportedCommands = CommandTypes.All,
             StartupTimeMs = 2000,
             MemoryOverheadMB = 250,
             IsolationLevel = 9,
@@ -197,6 +199,8 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
 
     public EnvironmentState State { get; private set; } = EnvironmentState.Initializing;
 
+    public IReadOnlyList<string> SupportedCommands => CommandTypes.All;
+
     public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         try
@@ -259,9 +263,14 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
 
         try
         {
-            var result = command is StartServiceCommand start
-                ? await _services.StartAsync(start, _containerId, cancellationToken)
-                : await _commandExecutor.ExecuteAsync(command, _containerId, cancellationToken);
+            var result = command switch
+            {
+                StartServiceCommand start => await _services.StartAsync(start, _containerId, cancellationToken),
+                ExecuteCodeCommand code => await RunCodeAsync(code, cancellationToken),
+                InstallPackagesCommand install => await InstallPackagesAsync(install, cancellationToken),
+                _ => await _commandExecutor.ExecuteAsync(command, _containerId, cancellationToken)
+            };
+            result.Id = command.Id;
             State = EnvironmentState.Idle;
             return result;
         }
@@ -276,6 +285,79 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
             };
         }
     }
+
+    /// <summary>
+    /// Writes the code to a file in the workspace, runs it and removes the file. Which interpreters
+    /// there are depends on the session's image; a missing one is the container's own error.
+    /// </summary>
+    private async Task<CommandResult> RunCodeAsync(ExecuteCodeCommand command, CancellationToken cancellationToken)
+    {
+        var language = string.IsNullOrWhiteSpace(command.Language) ? _config.Environment : command.Language;
+        if (CodeLaunch.For(language) is not { } launch)
+        {
+            return CommandResult.Fail($"The docker runtime does not run '{language}' code");
+        }
+
+        var file = launch.NewFileName();
+        var written = await _commandExecutor.ExecuteAsync(
+            new WriteFileCommand { Path = file, Content = command.Code }, _containerId, cancellationToken);
+        if (!written.Success)
+        {
+            return written;
+        }
+
+        try
+        {
+            List<string> run = [.. launch.Command, file];
+            if (command.Timeout is not { } seconds)
+            {
+                return await ShellAsync(run, cancellationToken);
+            }
+
+            // The time is kept in the container: ending the exec from outside would leave the
+            // process running there. How a stopped command exits differs between images, so
+            // the clock says whether it was stopped.
+            var result = await ShellAsync(["timeout", "-k", "5", seconds.ToString(CultureInfo.InvariantCulture), .. run], cancellationToken);
+            return !result.Success && result.DurationMs >= seconds * 1000
+                ? CommandResult.Fail($"Execution timeout ({seconds}s)", result.DurationMs)
+                : result;
+        }
+        finally
+        {
+            await ShellAsync(["rm", "-f", file], CancellationToken.None);
+        }
+    }
+
+    private async Task<CommandResult> InstallPackagesAsync(InstallPackagesCommand command, CancellationToken cancellationToken) =>
+        CodeLaunch.For(_config.Environment)?.Extension switch
+        {
+            ".py" => await ShellAsync(["python3", "-m", "pip", .. CodeLaunch.PipArguments(command)], cancellationToken),
+            ".js" => await ShellAsync(["npm", .. CodeLaunch.NpmArguments(command)], cancellationToken),
+            ".go" => await ShellAsync(["go", "get", .. command.Flags, .. command.Packages], cancellationToken),
+            ".cs" when command.Packages.Count > 0 => await AddNuGetPackagesAsync(command, cancellationToken),
+            ".cs" => await ShellAsync(["dotnet", "restore", .. command.Flags], cancellationToken),
+            _ => CommandResult.Fail($"No package manager is known for a '{_config.Environment}' session")
+        };
+
+    /// <summary>dotnet adds one package at a time, to the project in the workspace.</summary>
+    private async Task<CommandResult> AddNuGetPackagesAsync(InstallPackagesCommand command, CancellationToken cancellationToken)
+    {
+        CommandResult? result = null;
+        foreach (var package in command.Packages)
+        {
+            result = await ShellAsync(["dotnet", "add", "package", package, .. command.Flags], cancellationToken);
+            if (!result.Success)
+            {
+                break;
+            }
+        }
+
+        return result!;
+    }
+
+    private Task<CommandResult> ShellAsync(List<string> command, CancellationToken cancellationToken) =>
+        _commandExecutor.ExecuteAsync(
+            new ExecuteShellCommand { CommandName = command[0], Args = command[1..] }, _containerId, cancellationToken);
 
     public async Task<EnvironmentState> GetStateAsync(CancellationToken cancellationToken = default)
     {

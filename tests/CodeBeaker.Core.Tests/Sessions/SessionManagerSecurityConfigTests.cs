@@ -82,8 +82,8 @@ public sealed class SessionManagerSecurityConfigTests
 
         runtime.Verify(r => r.CreateEnvironmentAsync(
             It.Is<RuntimeConfig>(rc =>
-                rc.Permissions!.AllowRead.SequenceEqual(new[] { "/workspace", "/tmp" }) &&
-                rc.Permissions.AllowWrite.SequenceEqual(new[] { "/workspace", "/tmp" })),
+                rc.Permissions!.AllowRead.SequenceEqual(new[] { "/workspace" }) &&
+                rc.Permissions.AllowWrite.SequenceEqual(new[] { "/workspace" })),
             It.IsAny<CancellationToken>()));
     }
 }

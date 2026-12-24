@@ -85,14 +85,8 @@ public sealed class ShellResultParityTests
                 foreach (var scenario in Enum.GetValues<Scenario>())
                 {
                     var (exitCode, writesStdout, writesStderr) = Describe(scenario);
-                    var commands = BuildCommands(runtimeName, writesStdout, writesStderr, exitCode);
-                    foreach (var setup in commands.Setup)
-                    {
-                        var setupResult = await environment.ExecuteAsync(setup, TestContext.Current.CancellationToken);
-                        Assert.True(setupResult.Success, setupResult.Error);
-                    }
-
-                    var result = await environment.ExecuteAsync(commands.Shell, TestContext.Current.CancellationToken);
+                    var command = BuildCommand(runtimeName, writesStdout, writesStderr, exitCode);
+                    var result = await environment.ExecuteAsync(command, TestContext.Current.CancellationToken);
                     var output = result.Result as ShellCommandOutput;
 
                     var expected = new Observed(
@@ -143,45 +137,37 @@ public sealed class ShellResultParityTests
         _ => throw new ArgumentOutOfRangeException(nameof(name), name, null),
     };
 
-    private static (IReadOnlyList<Command> Setup, ExecuteShellCommand Shell) BuildCommands(
+    private static ExecuteShellCommand BuildCommand(
         string runtimeName, bool stdout, bool stderr, int exitCode)
     {
         switch (runtimeName)
         {
             case "native":
-                return ([], NativeShell(stdout, stderr, exitCode));
+                return NativeShell(stdout, stderr, exitCode);
 
             case "node":
-                return ([], new ExecuteShellCommand { CommandName = "node", Args = ["-e", JavaScript(stdout, stderr, exitCode)] });
+                return new ExecuteShellCommand { CommandName = "node", Args = ["-e", JavaScript(stdout, stderr, exitCode)] };
 
             case "python":
                 var python = new List<string> { "import sys" };
                 if (stdout) python.Add("sys.stdout.write('out\\n')");
                 if (stderr) python.Add("sys.stderr.write('err\\n')");
                 python.Add($"sys.exit({exitCode})");
-                return ([], new ExecuteShellCommand
+                return new ExecuteShellCommand
                 {
                     CommandName = OperatingSystem.IsWindows() ? "python" : "python3",
                     Args = ["-c", string.Join("; ", python)],
-                });
+                };
 
             case "deno":
-                // The Deno runtime turns a `deno` shell command into `deno run <permissions>`,
-                // so the script goes in a workspace file rather than through `deno eval`.
                 var deno = new List<string>();
                 if (stdout) deno.Add("console.log('out')");
                 if (stderr) deno.Add("console.error('err')");
                 deno.Add($"Deno.exit({exitCode})");
-                return (
-                    [new WriteFileCommand { Path = "parity.js", Content = string.Join("; ", deno) }],
-                    new ExecuteShellCommand { CommandName = "deno", Args = ["parity.js"] });
+                return new ExecuteShellCommand { CommandName = "deno", Args = ["eval", string.Join("; ", deno)] };
 
             case "bun":
-                // Bun's shell command runs a script from the workspace (`bun run <file>`)
-                // rather than an arbitrary executable, so the script is written first.
-                return (
-                    [new WriteFileCommand { Path = "parity.js", Content = JavaScript(stdout, stderr, exitCode) }],
-                    new ExecuteShellCommand { CommandName = "parity.js" });
+                return new ExecuteShellCommand { CommandName = "bun", Args = ["-e", JavaScript(stdout, stderr, exitCode)] };
 
             default:
                 throw new ArgumentOutOfRangeException(nameof(runtimeName), runtimeName, null);

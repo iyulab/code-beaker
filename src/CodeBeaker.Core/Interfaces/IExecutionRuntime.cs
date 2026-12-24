@@ -66,6 +66,11 @@ public interface IExecutionEnvironment : IAsyncDisposable
     EnvironmentState State { get; }
 
     /// <summary>
+    /// 이 환경이 받는 명령의 종류 — <see cref="RuntimeCapabilities.SupportedCommands"/>와 같다.
+    /// </summary>
+    IReadOnlyList<string> SupportedCommands { get; }
+
+    /// <summary>
     /// 명령 실행
     /// </summary>
     /// <param name="command">실행할 명령</param>
@@ -178,6 +183,12 @@ public enum EnvironmentState
 /// </summary>
 public sealed class RuntimeCapabilities
 {
+    /// <summary>
+    /// 이 런타임이 받는 명령의 종류 — <see cref="Command.Type"/>의 값(<c>shell</c>, <c>read_file</c> …).
+    /// 여기 없는 명령은 실행하지 않고 실패로 답한다.
+    /// </summary>
+    public IReadOnlyList<string> SupportedCommands { get; set; } = [];
+
     /// <summary>
     /// 예상 시작 시간 (밀리초)
     /// </summary>

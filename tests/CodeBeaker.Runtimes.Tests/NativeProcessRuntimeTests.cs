@@ -267,23 +267,4 @@ public sealed class NativeProcessRuntimeTests
             }
         }
     }
-
-    [Fact]
-    public async Task ExecuteAsync_WithUnsupportedCommandType_ReturnsFailureNotSupportedException()
-    {
-        var workspace = Path.Combine(Path.GetTempPath(), $"native-test-{Guid.NewGuid():N}");
-        var environment = await _runtime.CreateEnvironmentAsync(new RuntimeConfig
-        {
-            Environment = "dotnet",
-            WorkspaceDirectory = workspace,
-        }, TestContext.Current.CancellationToken);
-
-        var result = await environment.ExecuteAsync(new ReadFileCommand { Path = "whatever.txt" }, TestContext.Current.CancellationToken);
-
-        Assert.False(result.Success);
-        Assert.Contains("not supported", result.Error, StringComparison.OrdinalIgnoreCase);
-
-        await environment.DisposeAsync();
-        Directory.Delete(workspace, true);
-    }
 }

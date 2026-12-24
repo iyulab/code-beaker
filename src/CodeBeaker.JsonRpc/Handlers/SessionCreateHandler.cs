@@ -48,6 +48,7 @@ public sealed class SessionCreateHandler : IJsonRpcHandler
             environmentId = session.EnvironmentId,
             runtimeType = session.RuntimeType.ToString(),
             language = session.Language,
+            supportedCommands = session.SupportedCommands,
             createdAt = session.CreatedAt,
             state = session.State.ToString(),
             config = new

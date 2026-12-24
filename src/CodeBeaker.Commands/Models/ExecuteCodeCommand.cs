@@ -3,14 +3,19 @@ using System.Text.Json.Serialization;
 namespace CodeBeaker.Commands.Models;
 
 /// <summary>
-/// Command to execute code in a specific language
+/// Command to run source code in the session's workspace. Its result has the shape of a shell
+/// command's (<see cref="ShellCommandOutput"/>): the exit code and both streams.
 /// </summary>
+/// <remarks>
+/// Memory and CPU limits belong to the session (its resource limits), and packages are installed
+/// by <see cref="InstallPackagesCommand"/>; neither is part of this command.
+/// </remarks>
 public sealed class ExecuteCodeCommand : Command
 {
     public override string Type => "execute";
 
     /// <summary>
-    /// Programming language
+    /// Programming language; empty means the session's own.
     /// </summary>
     [JsonPropertyName("language")]
     public string Language { get; set; } = string.Empty;
@@ -22,26 +27,8 @@ public sealed class ExecuteCodeCommand : Command
     public string Code { get; set; } = string.Empty;
 
     /// <summary>
-    /// Package dependencies
-    /// </summary>
-    [JsonPropertyName("packages")]
-    public List<string>? Packages { get; set; }
-
-    /// <summary>
-    /// Execution timeout in seconds
+    /// Seconds the code may run; <see langword="null"/> means the session's own time limit.
     /// </summary>
     [JsonPropertyName("timeout")]
-    public int Timeout { get; set; } = 30;
-
-    /// <summary>
-    /// Memory limit in MB
-    /// </summary>
-    [JsonPropertyName("memoryLimit")]
-    public int MemoryLimit { get; set; } = 512;
-
-    /// <summary>
-    /// CPU limit (cores)
-    /// </summary>
-    [JsonPropertyName("cpuLimit")]
-    public double CpuLimit { get; set; } = 1.0;
+    public int? Timeout { get; set; }
 }

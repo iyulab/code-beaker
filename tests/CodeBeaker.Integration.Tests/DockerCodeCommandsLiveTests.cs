@@ -1,0 +1,84 @@
+using CodeBeaker.Commands.Models;
+using CodeBeaker.Core.Interfaces;
+using CodeBeaker.Integration.Tests.TestHelpers;
+using Xunit;
+
+namespace CodeBeaker.Integration.Tests;
+
+/// <summary>
+/// Running code and installing packages in a container session, on the images this repository builds.
+/// </summary>
+public sealed class DockerCodeCommandsLiveTests
+{
+    [Theory]
+    [InlineData("python", "", "import sys\nprint('ran')\nsys.exit(3)")]
+    [InlineData("javascript", "", "console.log('ran'); process.exitCode = 3;")]
+    [InlineData("javascript", "typescript", "const s: string = 'ran'; console.log(s); process.exitCode = 3;")]
+    [InlineData("go", "", "package main\nimport (\"fmt\"; \"os\")\nfunc main() { fmt.Println(\"ran\"); os.Exit(3) }")]
+    [InlineData("csharp", "", "Console.WriteLine(\"ran\"); return 3;")]
+    public async Task Execute_RunsTheSessionsLanguage_AndLeavesNoFile(string session, string language, string code)
+    {
+        await using var environment = await OpenAsync(session);
+
+        var result = await environment.ExecuteAsync(
+            new ExecuteCodeCommand { Language = language, Code = code }, TestContext.Current.CancellationToken);
+
+        var output = Assert.IsType<ShellCommandOutput>(result.Result);
+        // `go run` reports the program's exit code itself and exits 1.
+        Assert.Equal(session == "go" ? 1 : 3, output.ExitCode);
+        Assert.Equal("ran", output.Stdout.Trim());
+
+        var list = await environment.ExecuteAsync(new ListFilesCommand(), TestContext.Current.CancellationToken);
+        Assert.Empty(Assert.IsType<ListFilesOutput>(list.Result).Tree.Children!);
+    }
+
+    [Theory]
+    [InlineData("python", "import time\ntime.sleep(30)")]
+    [InlineData("go", "package main\nimport \"time\"\nfunc main() { time.Sleep(30 * time.Second) }")]
+    public async Task Execute_StopsAtItsTimeout(string session, string code)
+    {
+        await using var environment = await OpenAsync(session);
+
+        var result = await environment.ExecuteAsync(
+            new ExecuteCodeCommand { Code = code, Timeout = 3 }, TestContext.Current.CancellationToken);
+
+        Assert.Equal((false, "Execution timeout (3s)"), (result.Success, result.Error));
+    }
+
+    [Theory]
+    [InlineData("python", "tomli-w==1.2.0", "import tomli_w\nprint(tomli_w.dumps({'a': 1}))", "a = 1")]
+    [InlineData("javascript", "is-odd@3.0.1", "console.log(require('is-odd')(3))", "true")]
+    public async Task InstalledPackages_AreThereForTheCode(string session, string package, string code, string expected)
+    {
+        await using var environment = await OpenAsync(session, network: true);
+
+        var install = await environment.ExecuteAsync(
+            new InstallPackagesCommand { Packages = [package] }, TestContext.Current.CancellationToken);
+        Assert.True(install.Success, install.Error);
+
+        var run = await environment.ExecuteAsync(new ExecuteCodeCommand { Code = code }, TestContext.Current.CancellationToken);
+        Assert.Equal(expected, Assert.IsType<ShellCommandOutput>(run.Result).Stdout.Trim());
+    }
+
+    [Fact]
+    public async Task ListFiles_ByName_FindsFilesInSubdirectories()
+    {
+        await using var environment = await OpenAsync("python");
+        await environment.ExecuteAsync(new WriteFileCommand { Path = "a/b/deep.py" }, TestContext.Current.CancellationToken);
+
+        var result = await environment.ExecuteAsync(new ListFilesCommand { Pattern = "*.py" }, TestContext.Current.CancellationToken);
+
+        var a = Assert.Single(Assert.IsType<ListFilesOutput>(result.Result).Tree.Children!);
+        Assert.Equal("./a/b/deep.py", Assert.Single(Assert.Single(a.Children!).Children!).Path);
+    }
+
+    private static async Task<IExecutionEnvironment> OpenAsync(string language, bool network = false)
+    {
+        var reason = await DockerTestHelper.GetSkipReasonAsync();
+        Assert.SkipWhen(reason is not null, reason ?? string.Empty);
+
+        return await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(
+            new RuntimeConfig { Environment = language, Permissions = new PermissionSettings { AllowNet = network } },
+            TestContext.Current.CancellationToken);
+    }
+}

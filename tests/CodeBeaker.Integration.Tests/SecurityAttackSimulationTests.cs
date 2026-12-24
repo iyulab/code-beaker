@@ -15,6 +15,8 @@ namespace CodeBeaker.Integration.Tests;
 /// </summary>
 public sealed class SecurityAttackSimulationTests
 {
+    private static readonly string _workspace = Path.Combine(Path.GetTempPath(), "workspace");
+
     #region Directory Traversal Attacks
 
     [Theory]
@@ -34,6 +36,29 @@ public sealed class SecurityAttackSimulationTests
         // Assert
         Assert.False(result.Success, $"Directory traversal not blocked: {maliciousPath}");
         Assert.NotNull(result.Error);
+    }
+
+    /// <summary>Every command that names a file is held to the workspace, not only reading and writing.</summary>
+    [Fact]
+    public async Task ShouldBlock_FilesOutsideTheWorkspace_InEveryFileCommand()
+    {
+        var secureEnv = CreateSecureEnvironment();
+        Command[] commands =
+        [
+            new ListFilesCommand { Path = "/etc" },
+            new DiffCommand { OriginalPath = "/etc/passwd", ModifiedContent = "" },
+            new DiffCommand { OriginalContent = "", ModifiedPath = "../other.txt" },
+            new ApplyPatchCommand { TargetPath = "/etc/hosts", Patch = "" },
+            new ApplyPatchCommand { Patch = "--- a/../../etc/hosts\n+++ b/../../etc/hosts\n@@ -1 +1 @@\n-a\n+b\n", Strip = 1 },
+        ];
+
+        foreach (var command in commands)
+        {
+            var result = await secureEnv.ExecuteAsync(command, CancellationToken.None);
+            Assert.Contains("within workspace", result.Error);
+        }
+
+        Assert.True((await secureEnv.ExecuteAsync(new ListFilesCommand(), CancellationToken.None)).Success);
     }
 
     #endregion
@@ -155,7 +180,7 @@ public sealed class SecurityAttackSimulationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         var command = new ExecuteCodeCommand { Code = "console.log('x'.repeat(100000));" };
 
@@ -349,7 +374,7 @@ public sealed class SecurityAttackSimulationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         // Act - Attempt various attacks
         await secureEnv.ExecuteAsync(new ExecuteCodeCommand { Code = "rm -rf /" }, CancellationToken.None);
@@ -383,7 +408,7 @@ public sealed class SecurityAttackSimulationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         return new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
     }
 
     private Mock<IExecutionEnvironment> CreateMockEnvironment(string? customOutput = null)

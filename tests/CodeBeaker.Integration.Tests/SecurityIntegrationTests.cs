@@ -14,6 +14,8 @@ namespace CodeBeaker.Integration.Tests;
 /// </summary>
 public sealed class SecurityIntegrationTests
 {
+    private static readonly string _workspace = Path.Combine(Path.GetTempPath(), "workspace");
+
     [Fact]
     public async Task SecurityEnhancedEnvironment_ShouldBlockExcessiveExecutions()
     {
@@ -30,7 +32,7 @@ public sealed class SecurityIntegrationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         var command = new ExecuteCodeCommand { Code = "console.log('test');" };
 
@@ -61,7 +63,7 @@ public sealed class SecurityIntegrationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         var command = new ExecuteCodeCommand { Code = "rm -rf /" };
 
@@ -93,7 +95,7 @@ public sealed class SecurityIntegrationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         var command = new ReadFileCommand { Path = "../../etc/passwd" };
 
@@ -122,7 +124,7 @@ public sealed class SecurityIntegrationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         var command = new ExecuteCodeCommand { Code = "console.log('Hello, World!');" };
 
@@ -155,7 +157,7 @@ public sealed class SecurityIntegrationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         var command = new ExecuteCodeCommand { Code = "console.log('test');" };
 
@@ -188,7 +190,7 @@ public sealed class SecurityIntegrationTests
 
         var secureEnv = new SecurityEnhancedEnvironment(
             mockEnv.Object, config, new RateLimiter(config), CreateAuditLogger(config),
-            CreateLogger<SecurityEnhancedEnvironment>(), "D:\\workspace");
+            CreateLogger<SecurityEnhancedEnvironment>(), _workspace);
 
         // Act
         var result = await secureEnv.ExecuteAsync(
@@ -223,11 +225,11 @@ public sealed class SecurityIntegrationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         var command = new WriteFileCommand
         {
-            Path = "D:\\workspace\\malware.exe",
+            Path = Path.Combine(_workspace, "malware.exe"),
             Content = "binary data"
         };
 
@@ -250,7 +252,7 @@ public sealed class SecurityIntegrationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         var command = new InstallPackagesCommand
         {
@@ -280,7 +282,7 @@ public sealed class SecurityIntegrationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         var command = new ExecuteShellCommand
         {
@@ -311,12 +313,12 @@ public sealed class SecurityIntegrationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace);
 
         // Act - Execute different commands
         await secureEnv.ExecuteAsync(new ExecuteCodeCommand { Code = "console.log('test');" }, CancellationToken.None);
-        await secureEnv.ExecuteAsync(new WriteFileCommand { Path = "D:\\workspace\\test.js", Content = "code" }, CancellationToken.None);
-        await secureEnv.ExecuteAsync(new ReadFileCommand { Path = "D:\\workspace\\test.js" }, CancellationToken.None);
+        await secureEnv.ExecuteAsync(new WriteFileCommand { Path = Path.Combine(_workspace, "test.js"), Content = "code" }, CancellationToken.None);
+        await secureEnv.ExecuteAsync(new ReadFileCommand { Path = Path.Combine(_workspace, "test.js") }, CancellationToken.None);
 
         var logs = auditLogger.GetRecentLogs();
 
@@ -338,7 +340,7 @@ public sealed class SecurityIntegrationTests
         var logger = CreateLogger<SecurityEnhancedEnvironment>();
 
         var secureEnv = new SecurityEnhancedEnvironment(
-            mockEnv.Object, config, rateLimiter, auditLogger, logger, "D:\\workspace", "user-123");
+            mockEnv.Object, config, rateLimiter, auditLogger, logger, _workspace, "user-123");
 
         var command = new ExecuteCodeCommand { Code = "console.log('test');" };
 

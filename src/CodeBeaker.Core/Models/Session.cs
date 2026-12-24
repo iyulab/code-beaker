@@ -32,6 +32,11 @@ public sealed class Session
     internal IExecutionEnvironment? Environment { get; set; }
 
     /// <summary>
+    /// 이 세션이 받는 명령의 종류. 실행 환경이 없는 세션(다른 인스턴스가 만들었고 아직 다시 잇지 않은 것)은 비어 있다.
+    /// </summary>
+    public IReadOnlyList<string> SupportedCommands => Environment?.SupportedCommands ?? [];
+
+    /// <summary>
     /// 언어
     /// </summary>
     public string Language { get; set; } = string.Empty;
