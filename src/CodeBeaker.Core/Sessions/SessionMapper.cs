@@ -71,9 +71,8 @@ public static class SessionMapper
         return new SessionConfig
         {
             Language = data.Language,
-            RuntimePreference = string.IsNullOrEmpty(data.RuntimePreference)
-                ? null
-                : Enum.Parse<Runtime.RuntimePreference>(data.RuntimePreference),
+            // Its work is done once the session has a runtime, so a value an earlier version stored is no reason to lose the session.
+            RuntimePreference = Enum.TryParse<Runtime.RuntimePreference>(data.RuntimePreference, out var preference) ? preference : null,
             RuntimeType = string.IsNullOrEmpty(data.RuntimeType)
                 ? null
                 : Enum.Parse<RuntimeType>(data.RuntimeType),

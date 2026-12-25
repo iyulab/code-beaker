@@ -10,6 +10,25 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ## [Unreleased]
 
+### Changed
+
+- **A session that states no preference gets the most isolated runtime registered for its
+  language, and is refused when that runtime is not available.** The default weighed start-up
+  time and memory so heavily that Python or Node.js on the host won over Docker, and
+  `RuntimePreference.Security` went down to the host when Docker was not running. A weaker
+  runtime is used only when the session asks for it: `runtimeType`, or `runtimePreference`
+  `Speed` or `Memory`.
+- **The API server offers Docker only.** Deno, Bun, Node.js and Python run a session's code as
+  processes of the server's host, and whoever reached the server could choose them. Set
+  `Runtimes:AllowHost` (`Runtimes__AllowHost=true`) to offer them. The `deno` and `bun` languages
+  need it.
+- `RuntimeCapabilities.Isolation` (`None`, `Permissions`, `Container`) replaces `IsolationLevel`,
+  a score out of ten that nothing measured. Bun has no permission model and says `None`.
+
+### Removed
+
+- `RuntimePreference.Balanced`. Leave the preference out, or name what matters.
+
 ## [0.6.0]
 
 ### Added

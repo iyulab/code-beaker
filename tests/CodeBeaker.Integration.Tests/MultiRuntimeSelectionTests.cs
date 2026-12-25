@@ -89,7 +89,7 @@ public sealed class MultiRuntimeSelectionTests
         var config = new SessionConfig
         {
             Language = "python",
-            RuntimePreference = RuntimePreference.Security // Docker가 더 안전 (Isolation 9/10 vs 7/10)
+            RuntimePreference = RuntimePreference.Security
         };
 
         // Act
@@ -121,30 +121,6 @@ public sealed class MultiRuntimeSelectionTests
         Assert.NotNull(session);
         // Note: Deno가 PATH에 없으면 Docker로 폴백될 수 있음
         Assert.True(session.RuntimeType == RuntimeType.Deno || session.RuntimeType == RuntimeType.Docker);
-
-        // Cleanup
-        await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);
-    }
-
-    [Fact]
-    public async Task CreateSession_WithBalancedPreference_ShouldSelectAppropriateRuntime()
-    {
-        await SkipIfDockerImagesUnavailableAsync();
-
-        // Arrange
-        var config = new SessionConfig
-        {
-            Language = "python",
-            RuntimePreference = RuntimePreference.Balanced // 균형있는 선택
-        };
-
-        // Act
-        var session = await _sessionManager.CreateSessionAsync(config, TestContext.Current.CancellationToken);
-
-        // Assert
-        Assert.NotNull(session);
-        Assert.True(session.RuntimeType == RuntimeType.Docker || session.RuntimeType == RuntimeType.Deno);
-        Assert.NotEmpty(session.EnvironmentId);
 
         // Cleanup
         await _sessionManager.CloseSessionAsync(session.SessionId, TestContext.Current.CancellationToken);

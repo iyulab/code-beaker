@@ -12,7 +12,7 @@ public sealed class RuntimeSelector
 
     public RuntimeSelector(
         IEnumerable<IExecutionRuntime> availableRuntimes,
-        RuntimePreference defaultPreference = RuntimePreference.Balanced)
+        RuntimePreference defaultPreference = RuntimePreference.Security)
     {
         _defaultPreference = defaultPreference;
         _runtimeMapping = new Dictionary<string, List<IExecutionRuntime>>(
@@ -36,7 +36,7 @@ public sealed class RuntimeSelector
     /// 개발환경에 맞는 최적의 런타임 선택
     /// </summary>
     /// <param name="environment">개발환경 (python, nodejs, deno 등)</param>
-    /// <param name="preference">선호 기준 (속도, 보안, 메모리 등)</param>
+    /// <param name="preference">선호 기준. 기본은 <see cref="RuntimePreference.Security"/></param>
     /// <param name="cancellationToken">취소 토큰</param>
     /// <returns>선택된 런타임, 없으면 null</returns>
     public async Task<IExecutionRuntime?> SelectBestRuntimeAsync(
@@ -51,7 +51,14 @@ public sealed class RuntimeSelector
             return null;
         }
 
-        // 사용 가능한 런타임만 필터링
+        if (preference == RuntimePreference.Security)
+        {
+            // Never the next best: a caller who asked for isolation, or for nothing, must not find its
+            // code on the host because the container daemon was down.
+            var strongest = runtimes.Max(r => r.GetCapabilities().Isolation);
+            runtimes = runtimes.Where(r => r.GetCapabilities().Isolation == strongest).ToList();
+        }
+
         var availableRuntimes = new List<IExecutionRuntime>();
         foreach (var runtime in runtimes)
         {
@@ -61,19 +68,11 @@ public sealed class RuntimeSelector
             }
         }
 
-        if (availableRuntimes.Count == 0)
-        {
-            return null;
-        }
-
-        // 선호도에 따라 정렬
         return preference.Value switch
         {
-            RuntimePreference.Speed => SelectBySpeed(availableRuntimes),
-            RuntimePreference.Security => SelectBySecurity(availableRuntimes),
-            RuntimePreference.Memory => SelectByMemory(availableRuntimes),
-            RuntimePreference.Balanced => SelectBalanced(availableRuntimes),
-            _ => availableRuntimes[0]
+            RuntimePreference.Speed => availableRuntimes.MinBy(r => r.GetCapabilities().StartupTimeMs),
+            RuntimePreference.Memory => availableRuntimes.MinBy(r => r.GetCapabilities().MemoryOverheadMB),
+            _ => availableRuntimes.FirstOrDefault()
         };
     }
 
@@ -122,50 +121,6 @@ public sealed class RuntimeSelector
 
         return available;
     }
-
-    private IExecutionRuntime SelectBySpeed(List<IExecutionRuntime> runtimes)
-    {
-        return runtimes
-            .OrderBy(r => r.GetCapabilities().StartupTimeMs)
-            .First();
-    }
-
-    private IExecutionRuntime SelectBySecurity(List<IExecutionRuntime> runtimes)
-    {
-        return runtimes
-            .OrderByDescending(r => r.GetCapabilities().IsolationLevel)
-            .First();
-    }
-
-    private IExecutionRuntime SelectByMemory(List<IExecutionRuntime> runtimes)
-    {
-        return runtimes
-            .OrderBy(r => r.GetCapabilities().MemoryOverheadMB)
-            .First();
-    }
-
-    private IExecutionRuntime SelectBalanced(List<IExecutionRuntime> runtimes)
-    {
-        // 균형 점수 = (정규화된 속도) + (정규화된 메모리) + (격리 수준 / 2)
-        var scored = runtimes.Select(r =>
-        {
-            var caps = r.GetCapabilities();
-            var speedScore = 1000.0 / (caps.StartupTimeMs + 1); // 빠를수록 높음
-            var memoryScore = 1000.0 / (caps.MemoryOverheadMB + 1); // 적을수록 높음
-            var securityScore = caps.IsolationLevel / 2.0; // 격리 수준
-
-            return new
-            {
-                Runtime = r,
-                Score = speedScore + memoryScore + securityScore
-            };
-        }).ToList();
-
-        return scored
-            .OrderByDescending(x => x.Score)
-            .First()
-            .Runtime;
-    }
 }
 
 /// <summary>
@@ -179,17 +134,12 @@ public enum RuntimePreference
     Speed,
 
     /// <summary>
-    /// 보안/격리 우선
+    /// 가장 강하게 격리하는 런타임만 (기본값). 그것을 쓸 수 없으면 더 약한 것으로 내려가지 않고 고르지 않는다.
     /// </summary>
     Security,
 
     /// <summary>
     /// 메모리 사용량 최소화
     /// </summary>
-    Memory,
-
-    /// <summary>
-    /// 균형잡힌 선택 (기본값)
-    /// </summary>
-    Balanced
+    Memory
 }

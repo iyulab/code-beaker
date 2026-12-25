@@ -42,7 +42,7 @@ public class NodeRuntimeTests
         Assert.Contains("javascript", runtime.SupportedEnvironments);
         Assert.Equal(100, capabilities.StartupTimeMs);
         Assert.Equal(40, capabilities.MemoryOverheadMB);
-        Assert.Equal(5, capabilities.IsolationLevel);
+        Assert.Equal(RuntimeIsolation.None, capabilities.Isolation);
     }
 
     [Fact]

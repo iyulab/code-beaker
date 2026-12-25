@@ -65,10 +65,16 @@ try
     var dockerOptions = builder.Configuration.GetSection("Docker").Get<DockerRuntimeOptions>() ?? new DockerRuntimeOptions();
     builder.Services.AddSingleton(dockerOptions);
     builder.Services.AddSingleton<IExecutionRuntime>(sp => new DockerRuntime(dockerOptions));
-    builder.Services.AddSingleton<IExecutionRuntime>(sp => new DenoRuntime());
-    builder.Services.AddSingleton<IExecutionRuntime>(sp => new BunRuntime());
-    builder.Services.AddSingleton<IExecutionRuntime>(sp => new CodeBeaker.Runtimes.Node.NodeRuntime()); // Phase 9.1
-    builder.Services.AddSingleton<IExecutionRuntime>(sp => new CodeBeaker.Runtimes.Python.PythonRuntime()); // Phase 9.2
+
+    // The others run a session's code as processes of this server's host. Whoever reaches the server may
+    // name them in a session, so they are there only when its operator says so.
+    if (builder.Configuration.GetValue<bool>("Runtimes:AllowHost"))
+    {
+        builder.Services.AddSingleton<IExecutionRuntime>(sp => new DenoRuntime());
+        builder.Services.AddSingleton<IExecutionRuntime>(sp => new BunRuntime());
+        builder.Services.AddSingleton<IExecutionRuntime>(sp => new CodeBeaker.Runtimes.Node.NodeRuntime()); // Phase 9.1
+        builder.Services.AddSingleton<IExecutionRuntime>(sp => new CodeBeaker.Runtimes.Python.PythonRuntime()); // Phase 9.2
+    }
 
     // Session Store 등록 (InMemory 기본, 환경 변수로 Redis 전환 가능)
     var redisConnectionString = builder.Configuration.GetValue<string>("Redis:ConnectionString");
@@ -360,12 +366,12 @@ try
         var available = await runtime.IsAvailableAsync();
         var capabilities = runtime.GetCapabilities();
         app.Logger.LogInformation(
-            "  - {Name} ({Type}): Available={Available}, Startup={StartupMs}ms, Isolation={Isolation}/10",
+            "  - {Name} ({Type}): Available={Available}, Startup={StartupMs}ms, Isolation={Isolation}",
             runtime.Name,
             runtime.Type,
             available,
             capabilities.StartupTimeMs,
-            capabilities.IsolationLevel
+            capabilities.Isolation
         );
 
         // 런타임 가용성 메트릭 업데이트

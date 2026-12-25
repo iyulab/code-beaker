@@ -18,7 +18,7 @@ public sealed class BunRuntime : HostToolRuntime
         SupportedCommands = BunEnvironment.Commands,
         StartupTimeMs = 50, // Bun은 매우 빠름
         MemoryOverheadMB = 25, // 매우 적은 메모리
-        IsolationLevel = 7, // Deno와 유사한 권한 기반
+        Isolation = RuntimeIsolation.None,
         SupportsFilesystemPersistence = true,
         SupportsNetworkAccess = true,
         MaxConcurrentExecutions = 150 // 경량이므로 많은 동시 실행 가능

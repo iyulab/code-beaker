@@ -40,7 +40,7 @@ public sealed class NativeProcessRuntimeTests
         // RuntimeSelector의 Security/Balanced 선호도가 가능하면 더 격리된 런타임을 우선한다.
         var capabilities = _runtime.GetCapabilities();
 
-        Assert.Equal(1, capabilities.IsolationLevel);
+        Assert.Equal(RuntimeIsolation.None, capabilities.Isolation);
     }
 
     [Fact]

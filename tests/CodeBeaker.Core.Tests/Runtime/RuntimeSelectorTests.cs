@@ -27,8 +27,8 @@ public sealed class RuntimeSelectorTests
     public async Task SelectBestRuntime_ShouldReturnFastestRuntime_WhenSpeedPreferred()
     {
         // Arrange
-        var slowRuntime = CreateMockRuntime("slow", RuntimeType.Docker, new[] { "deno" }, 2000, 300, 9, true);
-        var fastRuntime = CreateMockRuntime("fast", RuntimeType.Deno, new[] { "deno" }, 80, 30, 7, true);
+        var slowRuntime = CreateMockRuntime("slow", RuntimeType.Docker, new[] { "deno" }, 2000, 300, RuntimeIsolation.Container, true);
+        var fastRuntime = CreateMockRuntime("fast", RuntimeType.Deno, new[] { "deno" }, 80, 30, RuntimeIsolation.Permissions, true);
 
         var selector = new RuntimeSelector(new[] { slowRuntime.Object, fastRuntime.Object });
 
@@ -45,8 +45,8 @@ public sealed class RuntimeSelectorTests
     public async Task SelectBestRuntime_ShouldReturnMostSecureRuntime_WhenSecurityPreferred()
     {
         // Arrange
-        var lessSecure = CreateMockRuntime("less", RuntimeType.Deno, new[] { "deno" }, 80, 30, 7, true);
-        var moreSecure = CreateMockRuntime("more", RuntimeType.Docker, new[] { "deno" }, 2000, 300, 9, true);
+        var lessSecure = CreateMockRuntime("less", RuntimeType.Deno, new[] { "deno" }, 80, 30, RuntimeIsolation.Permissions, true);
+        var moreSecure = CreateMockRuntime("more", RuntimeType.Docker, new[] { "deno" }, 2000, 300, RuntimeIsolation.Container, true);
 
         var selector = new RuntimeSelector(new[] { lessSecure.Object, moreSecure.Object });
 
@@ -63,8 +63,8 @@ public sealed class RuntimeSelectorTests
     public async Task SelectBestRuntime_ShouldReturnLowMemoryRuntime_WhenMemoryPreferred()
     {
         // Arrange
-        var highMemory = CreateMockRuntime("high", RuntimeType.Docker, new[] { "deno" }, 2000, 300, 9, true);
-        var lowMemory = CreateMockRuntime("low", RuntimeType.Deno, new[] { "deno" }, 80, 30, 7, true);
+        var highMemory = CreateMockRuntime("high", RuntimeType.Docker, new[] { "deno" }, 2000, 300, RuntimeIsolation.Container, true);
+        var lowMemory = CreateMockRuntime("low", RuntimeType.Deno, new[] { "deno" }, 80, 30, RuntimeIsolation.Permissions, true);
 
         var selector = new RuntimeSelector(new[] { highMemory.Object, lowMemory.Object });
 
@@ -78,28 +78,49 @@ public sealed class RuntimeSelectorTests
     }
 
     [Fact]
-    public async Task SelectBestRuntime_ShouldFilterUnavailableRuntimes()
+    public async Task SelectBestRuntime_ShouldReturnMostIsolatedRuntime_WhenNoPreferenceIsGiven()
     {
-        // Arrange
-        var unavailable = CreateMockRuntime("unavailable", RuntimeType.Docker, new[] { "deno" }, 2000, 300, 9, false);
-        var available = CreateMockRuntime("available", RuntimeType.Deno, new[] { "deno" }, 80, 30, 7, true);
+        var container = CreateMockRuntime("container", RuntimeType.Docker, ["python"], 2000, 250, RuntimeIsolation.Container, true);
+        var host = CreateMockRuntime("host", RuntimeType.Python, ["python"], 150, 50, RuntimeIsolation.None, true);
+        var selector = new RuntimeSelector([host.Object, container.Object]);
 
-        var selector = new RuntimeSelector(new[] { unavailable.Object, available.Object });
+        var selected = await selector.SelectBestRuntimeAsync("python", cancellationToken: TestContext.Current.CancellationToken);
 
-        // Act
-        var selected = await selector.SelectBestRuntimeAsync("deno", cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal("container", selected?.Name);
+    }
 
-        // Assert
-        Assert.NotNull(selected);
-        Assert.Equal("available", selected!.Name);
+    [Theory]
+    [InlineData(null)]
+    [InlineData(RuntimePreference.Security)]
+    public async Task SelectBestRuntime_ShouldNotFallBackToWeakerIsolation(RuntimePreference? preference)
+    {
+        var container = CreateMockRuntime("container", RuntimeType.Docker, ["python"], 2000, 250, RuntimeIsolation.Container, false);
+        var host = CreateMockRuntime("host", RuntimeType.Python, ["python"], 150, 50, RuntimeIsolation.None, true);
+        var selector = new RuntimeSelector([host.Object, container.Object]);
+
+        Assert.Null(await selector.SelectBestRuntimeAsync("python", preference, TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(RuntimePreference.Speed)]
+    [InlineData(RuntimePreference.Memory)]
+    public async Task SelectBestRuntime_ShouldPassOverUnavailableRuntimes(RuntimePreference preference)
+    {
+        var unavailable = CreateMockRuntime("unavailable", RuntimeType.Bun, ["javascript"], 50, 25, RuntimeIsolation.None, false);
+        var available = CreateMockRuntime("available", RuntimeType.Deno, ["javascript"], 80, 30, RuntimeIsolation.Permissions, true);
+        var selector = new RuntimeSelector([unavailable.Object, available.Object]);
+
+        var selected = await selector.SelectBestRuntimeAsync("javascript", preference, TestContext.Current.CancellationToken);
+
+        Assert.Equal("available", selected?.Name);
     }
 
     [Fact]
     public async Task SelectByTypeAsync_ShouldReturnSpecificRuntimeType()
     {
         // Arrange
-        var dockerRuntime = CreateMockRuntime("docker", RuntimeType.Docker, new[] { "deno" }, 2000, 300, 9, true);
-        var denoRuntime = CreateMockRuntime("deno", RuntimeType.Deno, new[] { "deno" }, 80, 30, 7, true);
+        var dockerRuntime = CreateMockRuntime("docker", RuntimeType.Docker, new[] { "deno" }, 2000, 300, RuntimeIsolation.Container, true);
+        var denoRuntime = CreateMockRuntime("deno", RuntimeType.Deno, new[] { "deno" }, 80, 30, RuntimeIsolation.Permissions, true);
 
         var selector = new RuntimeSelector(new[] { dockerRuntime.Object, denoRuntime.Object });
 
@@ -116,9 +137,9 @@ public sealed class RuntimeSelectorTests
     public async Task GetAvailableRuntimesAsync_ShouldReturnOnlyAvailableRuntimes()
     {
         // Arrange
-        var available1 = CreateMockRuntime("available1", RuntimeType.Docker, new[] { "deno" }, 2000, 300, 9, true);
-        var unavailable = CreateMockRuntime("unavailable", RuntimeType.Deno, new[] { "deno" }, 80, 30, 7, false);
-        var available2 = CreateMockRuntime("available2", RuntimeType.Bun, new[] { "deno" }, 50, 25, 6, true);
+        var available1 = CreateMockRuntime("available1", RuntimeType.Docker, new[] { "deno" }, 2000, 300, RuntimeIsolation.Container, true);
+        var unavailable = CreateMockRuntime("unavailable", RuntimeType.Deno, new[] { "deno" }, 80, 30, RuntimeIsolation.Permissions, false);
+        var available2 = CreateMockRuntime("available2", RuntimeType.Bun, new[] { "deno" }, 50, 25, RuntimeIsolation.None, true);
 
         var selector = new RuntimeSelector(new[] { available1.Object, unavailable.Object, available2.Object });
 
@@ -134,8 +155,8 @@ public sealed class RuntimeSelectorTests
     public void Constructor_ShouldGroupRuntimesByEnvironment()
     {
         // Arrange
-        var pythonRuntime = CreateMockRuntime("python", RuntimeType.Docker, new[] { "python" }, 2000, 250, 9, true);
-        var denoRuntime = CreateMockRuntime("deno", RuntimeType.Deno, new[] { "deno", "typescript", "javascript" }, 80, 30, 7, true);
+        var pythonRuntime = CreateMockRuntime("python", RuntimeType.Docker, new[] { "python" }, 2000, 250, RuntimeIsolation.Container, true);
+        var denoRuntime = CreateMockRuntime("deno", RuntimeType.Deno, new[] { "deno", "typescript", "javascript" }, 80, 30, RuntimeIsolation.Permissions, true);
 
         // Act
         var selector = new RuntimeSelector(new[] { pythonRuntime.Object, denoRuntime.Object });
@@ -150,7 +171,7 @@ public sealed class RuntimeSelectorTests
         string[] environments,
         int startupMs,
         int memoryMB,
-        int isolationLevel,
+        RuntimeIsolation isolation,
         bool isAvailable)
     {
         var mock = new Mock<IExecutionRuntime>();
@@ -163,7 +184,7 @@ public sealed class RuntimeSelectorTests
         {
             StartupTimeMs = startupMs,
             MemoryOverheadMB = memoryMB,
-            IsolationLevel = isolationLevel,
+            Isolation = isolation,
             SupportsFilesystemPersistence = true,
             SupportsNetworkAccess = true,
             MaxConcurrentExecutions = 100

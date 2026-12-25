@@ -35,7 +35,7 @@ public class PythonRuntimeTests
         Assert.Contains("python3", runtime.SupportedEnvironments);
         Assert.Equal(150, capabilities.StartupTimeMs);
         Assert.Equal(50, capabilities.MemoryOverheadMB);
-        Assert.Equal(5, capabilities.IsolationLevel);
+        Assert.Equal(RuntimeIsolation.None, capabilities.Isolation);
     }
 
     [Fact]

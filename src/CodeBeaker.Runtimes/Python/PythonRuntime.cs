@@ -18,7 +18,7 @@ public sealed class PythonRuntime : HostToolRuntime
         SupportedCommands = PythonEnvironment.Commands,
         StartupTimeMs = 150, // Python 시작 시간
         MemoryOverheadMB = 50, // Python 메모리 오버헤드
-        IsolationLevel = 5, // 프로세스 수준 격리
+        Isolation = RuntimeIsolation.None,
         SupportsFilesystemPersistence = true,
         SupportsNetworkAccess = true,
         MaxConcurrentExecutions = 60

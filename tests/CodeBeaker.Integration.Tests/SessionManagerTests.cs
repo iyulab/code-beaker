@@ -66,7 +66,7 @@ public sealed class SessionManagerTests
         {
             StartupTimeMs = 2000,
             MemoryOverheadMB = 250,
-            IsolationLevel = 9,
+            Isolation = RuntimeIsolation.Container,
             SupportsFilesystemPersistence = true,
             SupportsNetworkAccess = true,
             MaxConcurrentExecutions = 50

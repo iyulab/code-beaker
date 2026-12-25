@@ -73,7 +73,7 @@ public sealed class DockerRuntime : IExecutionRuntime, IReconnectableRuntime
             SupportedCommands = CommandTypes.All,
             StartupTimeMs = 2000,
             MemoryOverheadMB = 250,
-            IsolationLevel = 9,
+            Isolation = RuntimeIsolation.Container,
             SupportsFilesystemPersistence = true,
             // 이 런타임이 네트워크 접근을 제공할 수 있다는 뜻이며, 실제 개방 여부는
             // RuntimeConfig.Permissions.AllowNet 이 결정한다(BuildHostConfig 참고).

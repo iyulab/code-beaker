@@ -87,7 +87,8 @@ public sealed class SessionManager : ISessionManager
                 config.RuntimePreference,
                 cancellationToken)
                 ?? throw new InvalidOperationException(
-                    $"No runtime available for language: {config.Language}");
+                    $"No runtime available for {config.Language}. The session gets the most isolated runtime registered for the language, "
+                    + "and a weaker one only when it asks with runtimeType or runtimePreference.");
         }
 
         // 2. RuntimeConfig 생성

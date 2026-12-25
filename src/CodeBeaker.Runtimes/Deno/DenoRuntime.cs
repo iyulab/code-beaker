@@ -19,7 +19,7 @@ public sealed class DenoRuntime : HostToolRuntime
         SupportedCommands = DenoEnvironment.Commands,
         StartupTimeMs = 80,
         MemoryOverheadMB = 30,
-        IsolationLevel = 7, // 권한 기반 샌드박스
+        Isolation = RuntimeIsolation.Permissions,
         SupportsFilesystemPersistence = true,
         SupportsNetworkAccess = true,
         MaxConcurrentExecutions = 100

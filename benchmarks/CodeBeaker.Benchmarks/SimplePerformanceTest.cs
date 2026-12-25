@@ -42,7 +42,7 @@ public class SimplePerformanceTest
             {
                 availableRuntimes.Add((name, runtime));
                 var caps = runtime.GetCapabilities();
-                Console.WriteLine($"  Capabilities: Startup={caps.StartupTimeMs}ms, Memory={caps.MemoryOverheadMB}MB, Isolation={caps.IsolationLevel}/10");
+                Console.WriteLine($"  Capabilities: Startup={caps.StartupTimeMs}ms, Memory={caps.MemoryOverheadMB}MB, Isolation={caps.Isolation}");
             }
         }
         Console.WriteLine();
@@ -228,7 +228,7 @@ public class SimplePerformanceTest
     static async Task TestRuntimeSelector(List<IExecutionRuntime> runtimes)
     {
         var selector = new RuntimeSelector(runtimes);
-        var preferences = new[] { RuntimePreference.Speed, RuntimePreference.Security, RuntimePreference.Memory, RuntimePreference.Balanced };
+        var preferences = new[] { RuntimePreference.Speed, RuntimePreference.Security, RuntimePreference.Memory };
 
         foreach (var pref in preferences)
         {

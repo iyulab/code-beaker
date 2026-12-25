@@ -39,7 +39,7 @@ public sealed class BunRuntimeTests
         Assert.NotNull(capabilities);
         Assert.True(capabilities.StartupTimeMs < 100); // Bun은 100ms 이하
         Assert.True(capabilities.MemoryOverheadMB < 50); // Bun은 50MB 이하
-        Assert.True(capabilities.IsolationLevel >= 7); // 권한 기반 샌드박스
+        Assert.Equal(RuntimeIsolation.None, capabilities.Isolation);
         Assert.True(capabilities.SupportsFilesystemPersistence);
         Assert.True(capabilities.SupportsNetworkAccess);
     }

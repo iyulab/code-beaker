@@ -38,7 +38,7 @@ public sealed class DenoRuntimeTests
         Assert.NotNull(capabilities);
         Assert.True(capabilities.StartupTimeMs < 200); // Deno는 200ms 이하
         Assert.True(capabilities.MemoryOverheadMB < 100); // Deno는 100MB 이하
-        Assert.True(capabilities.IsolationLevel >= 7); // 권한 기반 샌드박스
+        Assert.Equal(RuntimeIsolation.Permissions, capabilities.Isolation);
         Assert.True(capabilities.SupportsFilesystemPersistence);
         Assert.True(capabilities.SupportsNetworkAccess);
     }

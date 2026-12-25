@@ -18,7 +18,7 @@ public sealed class NodeRuntime : HostToolRuntime
         SupportedCommands = NodeEnvironment.Commands,
         StartupTimeMs = 100,
         MemoryOverheadMB = 40,
-        IsolationLevel = 5, // 프로세스 수준 격리
+        Isolation = RuntimeIsolation.None,
         SupportsFilesystemPersistence = true,
         SupportsNetworkAccess = true,
         MaxConcurrentExecutions = 80

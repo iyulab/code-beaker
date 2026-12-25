@@ -189,6 +189,27 @@ public enum EnvironmentState
 }
 
 /// <summary>
+/// What stands between the code a runtime executes and the host, weakest first.
+/// </summary>
+public enum RuntimeIsolation
+{
+    /// <summary>
+    /// Nothing: an ordinary process with the rights of the one that started it.
+    /// </summary>
+    None,
+
+    /// <summary>
+    /// A process on the host whose interpreter refuses what it was not permitted. A program it is allowed to start is not held.
+    /// </summary>
+    Permissions,
+
+    /// <summary>
+    /// A container with its own files, processes and network.
+    /// </summary>
+    Container
+}
+
+/// <summary>
 /// 런타임 성능 특성
 /// </summary>
 public sealed class RuntimeCapabilities
@@ -210,9 +231,9 @@ public sealed class RuntimeCapabilities
     public int MemoryOverheadMB { get; set; }
 
     /// <summary>
-    /// 격리 수준 (0-10, 높을수록 강함)
+    /// 무엇이 실행한 코드를 호스트와 갈라 놓는가
     /// </summary>
-    public int IsolationLevel { get; set; }
+    public RuntimeIsolation Isolation { get; set; }
 
     /// <summary>
     /// 파일시스템 영속성 지원

@@ -12,10 +12,9 @@ namespace CodeBeaker.Runtimes.Native;
 /// java, rust, ...) could never get a session at all.
 ///
 /// This runtime has no sandboxing of its own — it is exactly as isolated as the OS
-/// process it spawns, no more. <see cref="RuntimeCapabilities.IsolationLevel"/> reports
-/// that honestly (lowest of all registered runtimes) so <c>RuntimeSelector</c>'s
-/// <c>Security</c>/<c>Balanced</c> preferences naturally prefer a stronger runtime
-/// (e.g. Docker) when one supports the requested environment.
+/// process it spawns, no more. <see cref="RuntimeCapabilities.Isolation"/> says
+/// so, and a session that states no preference never lands here while a stronger runtime
+/// (e.g. Docker) is registered for its environment.
 /// </summary>
 public sealed class NativeProcessRuntime : IExecutionRuntime
 {
@@ -35,7 +34,7 @@ public sealed class NativeProcessRuntime : IExecutionRuntime
         SupportedCommands = NativeProcessEnvironment.Commands,
         StartupTimeMs = 10,
         MemoryOverheadMB = 5,
-        IsolationLevel = 1,
+        Isolation = RuntimeIsolation.None,
         SupportsFilesystemPersistence = true,
         SupportsNetworkAccess = true,
         MaxConcurrentExecutions = 100,

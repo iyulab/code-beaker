@@ -16,8 +16,8 @@ public sealed class SessionConfig
     public string Language { get; set; } = string.Empty;
 
     /// <summary>
-    /// 런타임 선택 기준 (Speed, Security, Memory, Balanced)
-    /// null이면 자동 선택 (Balanced)
+    /// 런타임 선택 기준 (Security, Speed, Memory)
+    /// null이면 Security — 가장 강하게 격리하는 런타임
     /// </summary>
     [JsonPropertyName("runtimePreference")]
     public RuntimePreference? RuntimePreference { get; set; }

@@ -62,16 +62,6 @@ public class RuntimeSelectorBenchmarks
             RuntimePreference.Memory);
     }
 
-    [Benchmark(Description = "Select Best Runtime: Balanced Preference")]
-    public async Task SelectBestRuntime_Balanced()
-    {
-        if (_selector == null) return;
-
-        await _selector.SelectBestRuntimeAsync(
-            "javascript",
-            RuntimePreference.Balanced);
-    }
-
     [Benchmark(Description = "Select By Type: Docker")]
     public async Task SelectByType_Docker()
     {
@@ -109,36 +99,5 @@ public class RuntimeSelectorBenchmarks
 
         var tasks = _runtimes.Select(r => r.IsAvailableAsync());
         await Task.WhenAll(tasks);
-    }
-
-    [Benchmark(Description = "Calculate Selection Scores (All Preferences)")]
-    public void CalculateAllScores()
-    {
-        if (_runtimes == null) return;
-
-        foreach (var runtime in _runtimes)
-        {
-            var capabilities = runtime.GetCapabilities();
-
-            // Simulate score calculation for all preferences
-            _ = CalculateScore(capabilities, RuntimePreference.Speed);
-            _ = CalculateScore(capabilities, RuntimePreference.Security);
-            _ = CalculateScore(capabilities, RuntimePreference.Memory);
-            _ = CalculateScore(capabilities, RuntimePreference.Balanced);
-        }
-    }
-
-    // Simplified score calculation (mirrors RuntimeSelector logic)
-    private double CalculateScore(RuntimeCapabilities cap, RuntimePreference? pref)
-    {
-        return pref switch
-        {
-            RuntimePreference.Speed => 10000.0 / cap.StartupTimeMs,
-            RuntimePreference.Security => cap.IsolationLevel * 10.0,
-            RuntimePreference.Memory => 1000.0 / cap.MemoryOverheadMB,
-            _ => (10000.0 / cap.StartupTimeMs) * 0.4 +
-                 (cap.IsolationLevel * 10.0) * 0.3 +
-                 (1000.0 / cap.MemoryOverheadMB) * 0.3
-        };
     }
 }
