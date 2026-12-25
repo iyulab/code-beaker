@@ -10,6 +10,8 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ## [Unreleased]
 
+## [0.7.0]
+
 ### Changed
 
 - **A session that states no preference gets the most isolated runtime registered for its
