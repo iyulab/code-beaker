@@ -114,7 +114,7 @@ CodeBeaker는 **Multi-Runtime 지원 세션 기반 코드 실행 플랫폼**으�
 
 ### 개요
 
-Phase 4에서 도입된 Multi-Runtime Architecture는 개발환경별로 최적의 런타임을 자동 선택하여 성능과 격리 수준을 최적화합니다.
+Phase 4에서 도입된 Multi-Runtime Architecture는 개발환경별로 가장 강하게 격리하는 런타임을 고르고, 청하면 더 가벼운 런타임을 씁니다.
 
 ### 런타임 타입
 
@@ -171,7 +171,7 @@ public sealed class RuntimeCapabilities
 {
     public int StartupTimeMs { get; set; }       // 시작 시간
     public int MemoryOverheadMB { get; set; }    // 메모리 오버헤드
-    public int IsolationLevel { get; set; }      // 격리 수준 (0-10)
+    public RuntimeIsolation Isolation { get; set; } // None · Permissions · Container
     public bool SupportsFilesystemPersistence { get; set; }
     public bool SupportsNetworkAccess { get; set; }
     public int MaxConcurrentExecutions { get; set; }
@@ -180,14 +180,13 @@ public sealed class RuntimeCapabilities
 
 ### RuntimeSelector 전략
 
-**4가지 선택 전략**:
+**3가지 선택 전략**:
 
 | 전략 | 기준 | 선택 알고리즘 |
 |-----|------|--------------|
 | Speed | 시작 속도 우선 | `MIN(StartupTimeMs)` |
-| Security | 격리 수준 우선 | `MAX(IsolationLevel)` |
+| Security (기본값) | 가장 강한 격리만 | `MAX(Isolation)`. 쓸 수 없으면 고르지 않는다 |
 | Memory | 메모리 최소화 | `MIN(MemoryOverheadMB)` |
-| Balanced | 균형 점수 | `(속도 + 메모리 + 격리/2)` |
 
 ```csharp
 var selector = new RuntimeSelector(runtimes);
@@ -196,9 +195,8 @@ var selector = new RuntimeSelector(runtimes);
 var runtime = await selector.SelectBestRuntimeAsync(
     "javascript", RuntimePreference.Speed);
 
-// 보안 우선 → Docker 선택
-var runtime = await selector.SelectBestRuntimeAsync(
-    "python", RuntimePreference.Security);
+// 정하지 않으면 보안 우선 → Docker 선택
+var runtime = await selector.SelectBestRuntimeAsync("python");
 ```
 
 ### Deno Runtime 구현
@@ -208,7 +206,7 @@ var runtime = await selector.SelectBestRuntimeAsync(
 #### 특징
 - **시작 시간**: 80ms (Docker 대비 25배 빠름)
 - **메모리**: 30MB (Docker 대비 8배 적음)
-- **격리**: 권한 기반 샌드박스 (7/10)
+- **격리**: Deno의 권한. 실행을 허락한 다른 프로그램까지 가두지는 않는다
 - **TypeScript**: 네이티브 지원
 
 #### 권한 시스템
@@ -246,7 +244,7 @@ deno run \
 |--------|---------------|--------------|------|
 | 시작 시간 | 2000ms | 80ms | **25배** |
 | 메모리 | 250MB | 30MB | **8배** |
-| 격리 수준 | 9/10 | 7/10 | -2 |
+| 격리 | 컨테이너 | 권한 | 더 약함 |
 
 #### AI 에이전트 시나리오
 ```
@@ -504,7 +502,7 @@ public interface IExecutionRuntime
 }
 ```
 
-`RuntimeCapabilities`(기동 시간·메모리 오버헤드·격리 수준·네트워크 지원 여부 등)를 `RuntimePreference`(Speed / Security / Memory / Balanced)와 맞춰 런타임을 고르는 것이 `RuntimeSelector`다.
+`RuntimeCapabilities`(기동 시간·메모리 오버헤드·격리 수준·네트워크 지원 여부 등)를 `RuntimePreference`(Security / Speed / Memory)와 맞춰 런타임을 고르는 것이 `RuntimeSelector`다.
 
 **선택적 능력 인터페이스**: 모든 런타임이 제공할 수 없는 기능은 별도 인터페이스로 표현하고, 지원하는 런타임만 구현한다.
 
@@ -565,7 +563,7 @@ public sealed class Session
 public sealed class SessionConfig
 {
     public string Language { get; set; }
-    public RuntimePreference? RuntimePreference { get; set; }  // 속도/보안/메모리/균형
+    public RuntimePreference? RuntimePreference { get; set; }  // 보안(기본값)/속도/메모리
     public RuntimeType? RuntimeType { get; set; }              // 지정하면 선택을 건너뛴다
     public string? DockerImage { get; set; }                   // DockerRuntimeOptions.AllowSessionImage 일 때만
     public int IdleTimeoutMinutes { get; set; } = 30;

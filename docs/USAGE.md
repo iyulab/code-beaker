@@ -12,6 +12,8 @@ Docker 런타임은 처음 쓸 때 자기 판과 함께 발행된 이미지(`ghc
 | `ImageTag` | 이 판의 `v<판>` | 이미지 태그 |
 | `AllowSessionImage` | `false` | 세션이 `dockerImage`로 자기 이미지를 지정하는 것을 허용할지 |
 
+서버는 Docker 런타임만 내놓는다. Deno · Bun · Node.js · Python 런타임은 세션의 코드를 서버와 같은 호스트의 프로세스로 돌리며, `Runtimes:AllowHost`(환경 변수 `Runtimes__AllowHost=true`)를 켰을 때만 쓸 수 있다. 켠 뒤에도 세션은 가장 강하게 격리하는 런타임에서 열리고, 다른 것은 `runtimeType`이나 `runtimePreference`(`Speed` · `Memory`)로 청할 때만 쓴다.
+
 이미지를 고치며 개발할 때는 소스에서 빌드한다. 개발 환경(`dotnet run`)의 API 서버는 `appsettings.Development.json`에 따라 이 이미지를 쓴다.
 
 ```powershell
@@ -565,7 +567,7 @@ ws.onmessage = (event) => {
 
 ### Deno Runtime 예제 ⚡ NEW
 
-**Deno는 JavaScript/TypeScript용 경량 런타임으로 25배 빠른 시작 속도를 제공합니다.**
+**Deno는 JavaScript/TypeScript용 경량 런타임으로 25배 빠른 시작 속도를 제공합니다.** 서버가 `Runtimes:AllowHost`를 켰을 때 쓸 수 있고, 코드는 컨테이너가 아니라 서버의 호스트에서 돈다.
 
 #### 기본 TypeScript 실행
 
@@ -756,7 +758,7 @@ for (let i = 0; i < 10; i++) {
 | 시작 시간 | 2000ms | **80ms** (25배 빠름) |
 | 메모리 사용량 | 250MB | **30MB** (8배 적음) |
 | TypeScript 지원 | 별도 컴파일 필요 | **네이티브 지원** |
-| 격리 수준 | 9/10 (컨테이너) | 7/10 (권한 기반) |
+| 격리 | **컨테이너** | 권한 (호스트의 프로세스) |
 | 권한 제어 | 네트워크/파일 모두 격리 | **세밀한 권한 제어** |
 | 추천 용도 | 복잡한 의존성 | **빠른 실행, AI 에이전트** |
 
@@ -1335,11 +1337,12 @@ docker logs <container-id>
 
 ## 🛡️ 보안 고려사항
 
-1. **컨테이너 격리**: Docker 세션은 capability 없이, 권한을 올릴 수 없는 독립된 컨테이너에서 실행. 다른 런타임은 서버와 같은 호스트의 프로세스다
-2. **네트워크**: 패키지를 받을 수 있게 열려 있다. 필요 없으면 `security.sandboxDisableNetwork`로 끊는다
-3. **리소스 제한**: 프로세스 수는 기본으로, 메모리와 CPU는 `memoryLimitMB` · `cpuShares`를 정하면 제한된다
-4. **자동 정리**: 유휴 세션 자동 종료로 리소스 관리
-5. **경로 제한**: 파일 명령의 경로는 /workspace 안이어야 한다 (`security.sandboxRestrictFilesystem`)
+1. **컨테이너 격리**: Docker 세션은 capability 없이, 권한을 올릴 수 없는 독립된 컨테이너에서 실행. 다른 런타임은 서버와 같은 호스트의 프로세스이고, 서버가 `Runtimes:AllowHost`를 켜야 쓸 수 있다
+2. **접속자 확인 없음**: 서버는 누가 붙는지 확인하지 않는다. 이 기계 밖에 내놓기 전에 인증하는 프록시를 앞에 둔다
+3. **네트워크**: 패키지를 받을 수 있게 열려 있다. 필요 없으면 `security.sandboxDisableNetwork`로 끊는다
+4. **리소스 제한**: 프로세스 수는 기본으로, 메모리와 CPU는 `memoryLimitMB` · `cpuShares`를 정하면 제한된다
+5. **자동 정리**: 유휴 세션 자동 종료로 리소스 관리
+6. **경로 제한**: 파일 명령의 경로는 /workspace 안이어야 한다 (`security.sandboxRestrictFilesystem`)
 
 ---
 

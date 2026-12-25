@@ -25,16 +25,16 @@ CodeBeaker는 다중 런타임을 지원하는 코드 실행 플랫폼입니다.
 
 ## 지원 언어 및 런타임
 
-| 언어       | 런타임    | 시작 시간 | 메모리 | 격리 수준 | 패키지 관리 |
+| 언어       | 런타임    | 시작 시간 | 메모리 | 격리 | 패키지 관리 |
 |-----------|----------|---------|--------|---------|-----------|
-| Python    | Docker   | ~560ms  | 250MB  | 9/10    | pip       |
-| Python    | Native   | ~100ms  | 50MB   | 6/10    | pip+venv  |
-| JavaScript| Bun      | ~50ms   | 25MB   | 7/10    | npm       |
-| TypeScript| Bun      | ~50ms   | 25MB   | 7/10    | npm       |
-| JavaScript| Deno     | ~80ms   | 30MB   | 7/10    | -         |
-| TypeScript| Deno     | ~80ms   | 30MB   | 7/10    | -         |
-| JavaScript| Node.js  | ~200ms  | 60MB   | 6/10    | npm       |
-| JavaScript| Docker   | ~560ms  | 250MB  | 9/10    | npm       |
+| Python    | Docker   | ~560ms  | 250MB  | 컨테이너 | pip       |
+| Python    | Native   | ~100ms  | 50MB   | 없음     | pip+venv  |
+| JavaScript| Bun      | ~50ms   | 25MB   | 없음     | npm       |
+| TypeScript| Bun      | ~50ms   | 25MB   | 없음     | npm       |
+| JavaScript| Deno     | ~80ms   | 30MB   | 권한     | -         |
+| TypeScript| Deno     | ~80ms   | 30MB   | 권한     | -         |
+| JavaScript| Node.js  | ~200ms  | 60MB   | 없음     | npm       |
+| JavaScript| Docker   | ~560ms  | 250MB  | 컨테이너 | npm       |
 
 ---
 
@@ -43,7 +43,7 @@ CodeBeaker는 다중 런타임을 지원하는 코드 실행 플랫폼입니다.
 ### 요구사항
 
 - .NET 11 SDK and the .NET 10 runtime
-- Docker Desktop (선택사항, Docker 런타임 사용 시)
+- Docker (세션은 기본으로 Docker 컨테이너에서 돈다)
 - Node.js 18+ (선택사항, Node.js 런타임 사용 시)
 - Python 3.9+ (선택사항, Python 런타임 사용 시)
 - Deno 1.40+ (선택사항, Deno 런타임 사용 시)
@@ -91,7 +91,6 @@ ws.send(JSON.stringify({
   method: 'session.create',
   params: {
     language: 'javascript',
-    runtimePreference: 'Speed',  // Speed, Security, Memory, Balanced
     security: {
       executionsPerMinute: 60
     }
@@ -165,24 +164,24 @@ ws.send(JSON.stringify({
 ┌──────────────────────────────────────────────┐
 │           Multi-Runtime Layer                │
 │  ┌────────────────────────────────────────┐ │
-│  │ Docker (Isolation: 9/10)               │ │
+│  │ Docker (container)                     │ │
 │  │ Startup: ~560ms | Memory: 250MB        │ │
 │  └────────────────────────────────────────┘ │
 │  ┌────────────────────────────────────────┐ │
-│  │ Bun (Isolation: 7/10)                  │ │
+│  │ Bun (host process)                     │ │
 │  │ Startup: ~50ms | Memory: 25MB          │ │
 │  └────────────────────────────────────────┘ │
 │  ┌────────────────────────────────────────┐ │
-│  │ Deno (Isolation: 7/10)                 │ │
+│  │ Deno (host process, permissions)       │ │
 │  │ Startup: ~80ms | Memory: 30MB          │ │
 │  └────────────────────────────────────────┘ │
 │  ┌────────────────────────────────────────┐ │
-│  │ Node.js (Isolation: 5/10)              │ │
+│  │ Node.js (host process)                 │ │
 │  │ Startup: ~100ms | Memory: 40MB         │ │
 │  │ Package: npm (local/global)            │ │
 │  └────────────────────────────────────────┘ │
 │  ┌────────────────────────────────────────┐ │
-│  │ Python (Isolation: 5/10)               │ │
+│  │ Python (host process)                  │ │
 │  │ Startup: ~200ms | Memory: 50MB         │ │
 │  │ Package: pip (venv auto-created)       │ │
 │  └────────────────────────────────────────┘ │
@@ -195,19 +194,22 @@ ws.send(JSON.stringify({
 
 ### 1. 다중 런타임 아키텍처
 
-런타임 선택 전략에 따라 최적의 실행 환경을 자동으로 선택합니다.
+정하지 않으면 그 언어에 등록된 런타임 가운데 가장 강하게 격리하는 것을 쓴다. 그것을 쓸 수 없으면 더 약한 것으로
+내려가지 않고 세션을 열지 않는다. 다른 런타임은 `runtimeType`이나 `runtimePreference`(`Speed` · `Memory`)로 청할 때만 쓴다.
 
 ```csharp
 var selector = new RuntimeSelector(runtimes);
 
-// 속도 우선
+// 가장 강하게 격리하는 것
+var runtime = await selector.SelectBestRuntimeAsync("python");
+
+// 가장 빨리 시작하는 것 — 호스트에서 돌 수 있다
 var runtime = await selector.SelectBestRuntimeAsync(
     "javascript", RuntimePreference.Speed);
-
-// 보안 우선
-var runtime = await selector.SelectBestRuntimeAsync(
-    "python", RuntimePreference.Security);
 ```
+
+API 서버는 Docker만 내놓는다. Deno · Bun · Node.js · Python 런타임은 세션의 코드를 서버와 같은 호스트의 프로세스로
+돌리므로, 서버를 운영하는 사람이 `Runtimes:AllowHost`(환경 변수 `Runtimes__AllowHost=true`)로 켰을 때만 쓸 수 있다.
 
 ### 2. 패키지 관리
 
@@ -248,6 +250,9 @@ var runtime = await selector.SelectBestRuntimeAsync(
 - pip: 자동 venv 생성, requirements.txt 지원, 세션 격리
 
 ### 3. 보안 기능
+
+**서버에는 접속자 확인이 없다.** 포트에 닿는 사람은 누구나 세션을 열어 코드를 실행할 수 있다. 이 기계 밖에 내놓기
+전에 인증하는 프록시를 앞에 둔다.
 
 격리는 런타임이 맡는다. Docker 세션의 컨테이너는 Linux capability가 없고 권한을 올릴 수 없으며
 프로세스 수가 제한된다. 그 안에서 실수와 폭주를 잡는 검사를 세션마다 정한다.
@@ -370,7 +375,7 @@ The CI workflow's `integration-tests` job runs the integration suite on pushes a
 | 메모리 | 250MB | 25MB | 30MB | 40MB | 50MB |
 | 코드 실행 | 1.2ms | <1ms | <1ms | <1ms | <2ms |
 | 파일 작업 | 146ms | <5ms | <5ms | <5ms | <5ms |
-| 격리 수준 | 9/10 | 7/10 | 7/10 | 5/10 | 5/10 |
+| 격리 | 컨테이너 | 없음 | 권한 | 없음 | 없음 |
 
 **성능 특징**:
 - Bun: Docker 대비 시작 시간 11배, 파일 작업 30배 빠름
