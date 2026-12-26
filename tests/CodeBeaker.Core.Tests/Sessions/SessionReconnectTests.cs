@@ -130,6 +130,22 @@ public sealed class SessionReconnectTests
         runtime.LastConfig.Environment.Should().Be(Language);
     }
 
+    /// <summary>The settings go through the session store on the way to the other instance.</summary>
+    [Theory]
+    [InlineData(null)]
+    [InlineData(45)]
+    public async Task ShouldReconnectWithTheSessionsOwnCommandTimeLimit(int? seconds)
+    {
+        var runtime = new ReconnectableFakeRuntime(Mock.Of<IExecutionEnvironment>());
+        var session = SessionWith("container-abc");
+        session.Config.CommandTimeoutSeconds = seconds;
+
+        await ManagerWith(runtime).ReconstructEnvironmentAsync(
+            SessionMapper.FromSessionData(SessionMapper.ToSessionData(session)), CancellationToken.None);
+
+        runtime.LastConfig!.ResourceLimits!.TimeoutSeconds.Should().Be(seconds);
+    }
+
     [Fact]
     public async Task ShouldNotReconnect_WhenTheRuntimeCannot()
     {

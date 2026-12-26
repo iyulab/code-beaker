@@ -40,6 +40,11 @@ public sealed class SessionManager : ISessionManager
     {
         ArgumentNullException.ThrowIfNull(config.Security);
         InputValidator.ValidateConfig(config.Security);
+        if (config.CommandTimeoutSeconds is <= 0)
+        {
+            throw new ArgumentException("commandTimeoutSeconds must be more than 0. Leave it out for the runtime's own limit.", nameof(config));
+        }
+
         var sessionId = Guid.NewGuid().ToString("N");
 
         // 분산 락 획득
@@ -262,7 +267,7 @@ public sealed class SessionManager : ISessionManager
             {
                 MemoryLimitMB = config.MemoryLimitMB,
                 CpuShares = config.CpuShares,
-                TimeoutSeconds = 300
+                TimeoutSeconds = config.CommandTimeoutSeconds
             },
             Permissions = new PermissionSettings
             {

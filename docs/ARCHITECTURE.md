@@ -570,6 +570,7 @@ public sealed class SessionConfig
     public int MaxLifetimeMinutes { get; set; } = 120;
     public long? MemoryLimitMB { get; set; }
     public long? CpuShares { get; set; }
+    public int? CommandTimeoutSeconds { get; set; }            // null이면 호스트 런타임 5분, Docker 제한 없음
     public SecurityConfig Security { get; set; } = new();
 }
 ```
@@ -636,7 +637,7 @@ var createParams = new CreateContainerParameters
     Cmd = new[] { "sleep", "infinity" },
     HostConfig = new HostConfig
     {
-        Memory = memoryLimitBytes,           // 세션의 memoryLimitMB. 정하지 않으면 제한이 없다
+        Memory = memoryLimitBytes,           // 세션의 memoryLimitMB, 없으면 DockerRuntimeOptions.DefaultMemoryLimitMB(2048)
         CPUShares = cpuShares,               // 세션의 cpuShares
         PidsLimit = 4096,                    // DockerRuntimeOptions.DefaultMaxProcesses
         CapDrop = ["ALL"],                   // DockerRuntimeOptions.KeepCapabilities
@@ -648,10 +649,11 @@ var createParams = new CreateContainerParameters
 ```
 
 ### 2. 리소스 제한
-- **메모리 · CPU**: 세션의 `memoryLimitMB` · `cpuShares`. 정하지 않으면 제한이 없다
+- **메모리**: 세션의 `memoryLimitMB`. 정하지 않으면 Docker 세션은 2048MB(`DefaultMemoryLimitMB`), 호스트에서 도는 런타임은 제한이 없다
+- **CPU**: 세션의 `cpuShares`. 정하지 않으면 제한이 없다
 - **프로세스**: 기본 4096개
 - **네트워크**: 패키지를 받을 수 있게 열려 있고, `security.sandboxDisableNetwork`가 끊는다
-- **실행 시간**: `execute`의 `timeout`. 없으면(그리고 `shell`은 언제나) 호스트에서 도는 런타임은 5분, Docker 세션은 제한이 없다
+- **실행 시간**: `execute`의 `timeout`, 없으면(그리고 `shell`은 언제나) 세션의 `commandTimeoutSeconds`. 둘 다 없으면 호스트에서 도는 런타임은 5분, Docker 세션은 제한이 없다
 
 ### 3. 명령 검사 (`security`)
 

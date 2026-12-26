@@ -61,6 +61,13 @@ public sealed class SessionConfig
     public long? CpuShares { get; set; }
 
     /// <summary>
+    /// 명령 하나가 돌 수 있는 시간 (초). 명령이 스스로 정하면 그것을 따른다.
+    /// null이면 런타임의 기본 — 호스트에서 도는 런타임은 5분, Docker는 제한 없음
+    /// </summary>
+    [JsonPropertyName("commandTimeoutSeconds")]
+    public int? CommandTimeoutSeconds { get; set; }
+
+    /// <summary>
     /// Security configuration
     /// Phase 11: Production Hardening
     /// </summary>

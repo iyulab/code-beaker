@@ -266,6 +266,7 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
             var result = command switch
             {
                 StartServiceCommand start => await _services.StartAsync(start, _containerId, cancellationToken),
+                ExecuteShellCommand shell => await ShellAsync(shell, null, cancellationToken),
                 ExecuteCodeCommand code => await RunCodeAsync(code, cancellationToken),
                 InstallPackagesCommand install => await InstallPackagesAsync(install, cancellationToken),
                 _ => await _commandExecutor.ExecuteAsync(command, _containerId, cancellationToken)
@@ -326,23 +327,11 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
 
         try
         {
-            List<string> run = [.. launch.Command, file];
-            if (command.Timeout is not { } seconds)
-            {
-                return await ShellAsync(run, cancellationToken);
-            }
-
-            // The time is kept in the container: ending the exec from outside would leave the
-            // process running there. How a stopped command exits differs between images, so
-            // the clock says whether it was stopped.
-            var result = await ShellAsync(["timeout", "-k", "5", seconds.ToString(CultureInfo.InvariantCulture), .. run], cancellationToken);
-            return !result.Success && result.DurationMs >= seconds * 1000
-                ? CommandResult.Fail($"Execution timeout ({seconds}s)", result.DurationMs)
-                : result;
+            return await ShellAsync(Shell([.. launch.Command, file]), command.Timeout, cancellationToken);
         }
         finally
         {
-            await ShellAsync(["rm", "-f", file], CancellationToken.None);
+            await _commandExecutor.ExecuteAsync(Shell(["rm", "-f", file]), _containerId, CancellationToken.None);
         }
     }
 
@@ -373,9 +362,33 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
         return result!;
     }
 
-    private Task<CommandResult> ShellAsync(List<string> command, CancellationToken cancellationToken) =>
-        _commandExecutor.ExecuteAsync(
-            new ExecuteShellCommand { CommandName = command[0], Args = command[1..] }, _containerId, cancellationToken);
+    private Task<CommandResult> ShellAsync(List<string> command, CancellationToken cancellationToken) => ShellAsync(Shell(command), null, cancellationToken);
+
+    private static ExecuteShellCommand Shell(List<string> command) => new() { CommandName = command[0], Args = command[1..] };
+
+    /// <summary>Runs a command for as long as <paramref name="timeoutSeconds"/> allows, or else the session.</summary>
+    private async Task<CommandResult> ShellAsync(ExecuteShellCommand command, int? timeoutSeconds, CancellationToken cancellationToken)
+    {
+        if ((timeoutSeconds ?? _config.ResourceLimits?.TimeoutSeconds) is not { } seconds)
+        {
+            return await _commandExecutor.ExecuteAsync(command, _containerId, cancellationToken);
+        }
+
+        // The time is kept in the container: ending the exec from outside would leave the
+        // process running there. How a stopped command exits differs between images, so
+        // the clock says whether it was stopped.
+        var limited = new ExecuteShellCommand
+        {
+            CommandName = "timeout",
+            Args = ["-k", "5", seconds.ToString(CultureInfo.InvariantCulture), command.CommandName, .. command.Args],
+            WorkingDirectory = command.WorkingDirectory,
+            Environment = command.Environment,
+        };
+        var result = await _commandExecutor.ExecuteAsync(limited, _containerId, cancellationToken);
+        return !result.Success && result.DurationMs >= seconds * 1000L
+            ? CommandResult.Fail($"Execution timeout ({seconds}s)", result.DurationMs)
+            : result;
+    }
 
     public async Task<EnvironmentState> GetStateAsync(CancellationToken cancellationToken = default)
     {
@@ -613,23 +626,17 @@ internal sealed class DockerEnvironment : IExecutionEnvironment, IResourceMonito
             CapDrop = ["ALL"],
             CapAdd = options.KeepCapabilities,
             SecurityOpt = options.AllowPrivilegeEscalation ? [] : ["no-new-privileges"],
-            PidsLimit = limits?.MaxProcesses ?? options.DefaultMaxProcesses
+            PidsLimit = limits?.MaxProcesses ?? options.DefaultMaxProcesses,
+            // Docker takes 0 as no limit.
+            Memory = limits?.MemoryLimitBytes ?? options.DefaultMemoryLimitMB * 1024 * 1024 ?? 0
         };
 
         if (limits == null)
         {
-            // 기본 제한
-            hostConfig.Memory = 512 * 1024 * 1024; // 512MB
-            hostConfig.CPUShares = 1024;
             return hostConfig;
         }
 
         // === Memory Limits ===
-        if (limits.MemoryLimitBytes.HasValue)
-        {
-            hostConfig.Memory = limits.MemoryLimitBytes.Value;
-        }
-
         if (limits.MemoryReservationBytes.HasValue)
         {
             hostConfig.MemoryReservation = limits.MemoryReservationBytes.Value;

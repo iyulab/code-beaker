@@ -45,6 +45,18 @@ public sealed class SessionSecurityInForceTests
         return new SessionManager(store, [runtime.Object]);
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task ACommandTimeLimitThatLetsNothingRun_IsRefused(int seconds)
+    {
+        var manager = Manager(new InMemorySessionStore(), Environment());
+        var config = Config(new());
+        config.CommandTimeoutSeconds = seconds;
+
+        await manager.Invoking(m => m.CreateSessionAsync(config, Cancellation)).Should().ThrowAsync<ArgumentException>();
+    }
+
     private static SessionConfig Config(SecurityConfig security) =>
         new() { Language = "python", RuntimeType = RuntimeType.Docker, Security = security };
 

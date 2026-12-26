@@ -62,6 +62,7 @@ public static class SessionMapper
             MaxLifetimeMinutes = config.MaxLifetimeMinutes,
             MemoryLimitMB = config.MemoryLimitMB,
             CpuShares = config.CpuShares,
+            CommandTimeoutSeconds = config.CommandTimeoutSeconds,
             Security = config.Security
         };
     }
@@ -81,6 +82,7 @@ public static class SessionMapper
             MaxLifetimeMinutes = data.MaxLifetimeMinutes,
             MemoryLimitMB = data.MemoryLimitMB,
             CpuShares = data.CpuShares,
+            CommandTimeoutSeconds = data.CommandTimeoutSeconds,
             Security = data.Security
         };
     }

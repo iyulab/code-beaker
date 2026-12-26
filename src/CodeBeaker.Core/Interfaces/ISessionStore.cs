@@ -98,6 +98,7 @@ public sealed class SessionConfigData
     public int MaxLifetimeMinutes { get; set; } = 120;
     public long? MemoryLimitMB { get; set; }
     public long? CpuShares { get; set; }
+    public int? CommandTimeoutSeconds { get; set; }
 
     /// <summary>
     /// 세션의 보안 설정. 다른 인스턴스가 세션을 이어받아도 같은 설정이 걸리도록 함께 저장한다.

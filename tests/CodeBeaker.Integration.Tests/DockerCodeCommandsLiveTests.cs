@@ -47,6 +47,35 @@ public sealed class DockerCodeCommandsLiveTests
         Assert.Equal((false, "Execution timeout (3s)"), (result.Success, result.Error));
     }
 
+    [Fact]
+    public async Task ACommand_StopsAtTheSessionsTimeLimit()
+    {
+        await using var environment = await OpenAsync("python", commandTimeoutSeconds: 2);
+        var cancellation = TestContext.Current.CancellationToken;
+
+        var shell = await environment.ExecuteAsync(new ExecuteShellCommand { CommandName = "sleep", Args = ["30"] }, cancellation);
+        Assert.Equal((false, "Execution timeout (2s)"), (shell.Success, shell.Error));
+
+        var code = await environment.ExecuteAsync(new ExecuteCodeCommand { Code = "import time\ntime.sleep(30)" }, cancellation);
+        Assert.Equal((false, "Execution timeout (2s)"), (code.Success, code.Error));
+
+        var longer = await environment.ExecuteAsync(
+            new ExecuteCodeCommand { Code = "import time\ntime.sleep(3)\nprint('done')", Timeout = 20 }, cancellation);
+        Assert.Equal("done", Assert.IsType<ShellCommandOutput>(longer.Result).Stdout.Trim());
+
+        var quick = await environment.ExecuteAsync(
+            new ExecuteShellCommand
+            {
+                CommandName = "sh",
+                Args = ["-c", "echo $PWD $GREETING; exit 3"],
+                WorkingDirectory = "/tmp",
+                Environment = new() { ["GREETING"] = "hello" },
+            },
+            cancellation);
+        var output = Assert.IsType<ShellCommandOutput>(quick.Result);
+        Assert.Equal((3, "/tmp hello"), (output.ExitCode, output.Stdout.Trim()));
+    }
+
     [Theory]
     [InlineData("python", "tomli-w==1.2.0", "import tomli_w\nprint(tomli_w.dumps({'a': 1}))", "a = 1")]
     [InlineData("javascript", "is-odd@3.0.1", "console.log(require('is-odd')(3))", "true")]
@@ -130,13 +159,18 @@ public sealed class DockerCodeCommandsLiveTests
         Assert.Equal("./a/b/deep.py", Assert.Single(Assert.Single(a.Children!).Children!).Path);
     }
 
-    private static async Task<IExecutionEnvironment> OpenAsync(string language, bool network = false)
+    private static async Task<IExecutionEnvironment> OpenAsync(string language, bool network = false, int? commandTimeoutSeconds = null)
     {
         var reason = await DockerTestHelper.GetSkipReasonAsync();
         Assert.SkipWhen(reason is not null, reason ?? string.Empty);
 
         return await DockerTestHelper.CreateRuntime().CreateEnvironmentAsync(
-            new RuntimeConfig { Environment = language, Permissions = new PermissionSettings { AllowNet = network } },
+            new RuntimeConfig
+            {
+                Environment = language,
+                Permissions = new PermissionSettings { AllowNet = network },
+                ResourceLimits = new ResourceLimits { TimeoutSeconds = commandTimeoutSeconds },
+            },
             TestContext.Current.CancellationToken);
     }
 }

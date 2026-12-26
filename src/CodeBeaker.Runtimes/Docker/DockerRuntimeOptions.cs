@@ -53,6 +53,12 @@ public sealed class DockerRuntimeOptions
     public int? DefaultMaxProcesses { get; set; } = 4096;
 
     /// <summary>
+    /// The memory in MB a session may use unless it sets <see cref="SessionConfig.MemoryLimitMB"/>. Without a limit one
+    /// session can take all the memory of the Docker host. Null removes the limit.
+    /// </summary>
+    public long? DefaultMemoryLimitMB { get; set; } = 2048;
+
+    /// <summary>
     /// The services a session may start next to it, by the name it asks for — also their host name in the
     /// session, so letters, digits and hyphens only. Empty by default. A service has no way out of the session's own network.
     /// </summary>

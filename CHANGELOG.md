@@ -10,6 +10,19 @@ in minor releases, and this file is where a consumer finds out about them.
 
 ## [Unreleased]
 
+### Added
+
+- `commandTimeoutSeconds` in a session's settings: how long one command may run, on every runtime.
+  `execute`'s own `timeout` goes before it. Unset, runtimes on the host still stop a command after
+  five minutes and a Docker session lets it run.
+
+### Changed
+
+- **A Docker session that sets no `memoryLimitMB` gets 2048 MB.** It had no limit, so one session
+  could take all the memory of the Docker host. `DockerRuntimeOptions.DefaultMemoryLimitMB`
+  (`Docker:DefaultMemoryLimitMB` in the API server) changes the default; null removes it. An environment
+  created without any `ResourceLimits` gets the same, instead of 512 MB.
+
 ## [0.7.0]
 
 ### Changed

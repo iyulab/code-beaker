@@ -870,7 +870,7 @@ for (let i = 0; i < 10; i++) {
 }
 ```
 
-`timeout`(초)을 생략하면 호스트에서 도는 런타임은 5분에 멈추고, Docker 세션에는 시간 제한이 없다. `shell`도 같다. 결과는 `shell`과 같은 `{ exitCode, stdout, stderr }`이다.
+`timeout`(초)을 생략하면 세션의 `commandTimeoutSeconds`를 따른다. 그것도 없으면 호스트에서 도는 런타임은 5분에 멈추고, Docker 세션에는 시간 제한이 없다. `shell`도 같다. 결과는 `shell`과 같은 `{ exitCode, stdout, stderr }`이다.
 
 ### 8. InstallPackagesCommand
 
@@ -1171,8 +1171,9 @@ ws.send(JSON.stringify({
 - `language`: 언어 선택 (python, javascript, go, csharp)
 - `idleTimeoutMinutes`: 유휴 타임아웃 (기본: 30분)
 - `maxLifetimeMinutes`: 최대 생명 주기 (기본: 120분)
-- `memoryLimitMB`: 메모리 제한 (기본: 없음)
+- `memoryLimitMB`: 메모리 제한 (기본: Docker 세션은 서버의 `Docker:DefaultMemoryLimitMB`인 2048, 호스트에서 도는 런타임은 없음)
 - `cpuShares`: CPU 가중치 (기본: Docker 의 기본값)
+- `commandTimeoutSeconds`: 명령 하나가 돌 수 있는 시간(초). 넘으면 멈추고 `Execution timeout`으로 실패한다 (기본: 호스트에서 도는 런타임은 300, Docker 세션은 제한 없음)
 - `dockerImage`: 이 세션을 열 이미지 (선택 사항). 서버가 `AllowSessionImage`를 켰을 때만 쓸 수 있고, 꺼져 있으면 세션이 열리지 않는다. 세션은 Docker 런타임에서 열리며, 이미지는 컨테이너가 계속 돌 수 있게 `sleep`을 갖춰야 한다
 - `security`: 이 세션의 명령에 거는 검사 (아래)
 
@@ -1273,7 +1274,7 @@ ws.send(JSON.stringify({
 
 1. **세션 재사용**: 여러 실행이 필요한 경우 세션을 유지하세요
 2. **배치 명령**: 여러 명령을 순차적으로 실행하여 왕복 시간 절약
-3. **메모리 관리**: `memoryLimitMB`로 필요한 만큼만 허용 (정하지 않으면 제한이 없다)
+3. **메모리 관리**: `memoryLimitMB`로 필요한 만큼만 허용 (정하지 않으면 Docker 세션은 2GB)
 4. **세션 정리**: 사용 완료 후 session.close로 명시적 종료
 
 ---
@@ -1340,7 +1341,7 @@ docker logs <container-id>
 1. **컨테이너 격리**: Docker 세션은 capability 없이, 권한을 올릴 수 없는 독립된 컨테이너에서 실행. 다른 런타임은 서버와 같은 호스트의 프로세스이고, 서버가 `Runtimes:AllowHost`를 켜야 쓸 수 있다
 2. **접속자 확인 없음**: 서버는 누가 붙는지 확인하지 않는다. 이 기계 밖에 내놓기 전에 인증하는 프록시를 앞에 둔다
 3. **네트워크**: 패키지를 받을 수 있게 열려 있다. 필요 없으면 `security.sandboxDisableNetwork`로 끊는다
-4. **리소스 제한**: 프로세스 수는 기본으로, 메모리와 CPU는 `memoryLimitMB` · `cpuShares`를 정하면 제한된다
+4. **리소스 제한**: Docker 세션의 프로세스 수와 메모리는 기본으로, CPU와 명령의 시간은 `cpuShares` · `commandTimeoutSeconds`를 정하면 제한된다
 5. **자동 정리**: 유휴 세션 자동 종료로 리소스 관리
 6. **경로 제한**: 파일 명령의 경로는 /workspace 안이어야 한다 (`security.sandboxRestrictFilesystem`)
 

@@ -45,9 +45,18 @@ public sealed class DockerRuntimeHostConfigTests
     {
         var hostConfig = DockerEnvironment.BuildHostConfig(null, null, new DockerRuntimeOptions());
 
-        Assert.Equal(512L * 1024 * 1024, hostConfig.Memory);
-        Assert.Equal(1024L, hostConfig.CPUShares);
+        Assert.Equal(2048L * 1024 * 1024, hostConfig.Memory);
         Assert.False(hostConfig.AutoRemove);
+    }
+
+    [Theory]
+    [InlineData(null, 2048L)]
+    [InlineData(100L, 100L)]
+    public void BuildHostConfig_BoundsMemory_ForASessionThatOnlySetsOtherLimits(long? asked, long megabytes)
+    {
+        var limits = new ResourceLimits { MemoryLimitMB = asked, CpuShares = 512 };
+
+        Assert.Equal(megabytes * 1024 * 1024, DockerEnvironment.BuildHostConfig(limits, null, new DockerRuntimeOptions()).Memory);
     }
 
     [Fact]
@@ -82,12 +91,13 @@ public sealed class DockerRuntimeHostConfigTests
     [Fact]
     public void BuildHostConfig_GivesBackWhatTheHostAllows()
     {
-        var options = new DockerRuntimeOptions { KeepCapabilities = ["CHOWN"], AllowPrivilegeEscalation = true, DefaultMaxProcesses = null };
+        var options = new DockerRuntimeOptions { KeepCapabilities = ["CHOWN"], AllowPrivilegeEscalation = true, DefaultMaxProcesses = null, DefaultMemoryLimitMB = null };
 
         var hostConfig = DockerEnvironment.BuildHostConfig(null, null, options);
 
         Assert.Equal(["CHOWN"], hostConfig.CapAdd);
         Assert.Empty(hostConfig.SecurityOpt ?? []);
         Assert.Null(hostConfig.PidsLimit);
+        Assert.Equal(0L, hostConfig.Memory);
     }
 }

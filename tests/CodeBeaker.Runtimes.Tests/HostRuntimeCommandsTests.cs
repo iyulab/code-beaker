@@ -130,6 +130,22 @@ public sealed class HostRuntimeCommandsTests : IDisposable
         Assert.Equal((false, "Execution timeout (1s)"), (result.Success, result.Error));
     }
 
+    [Fact]
+    public async Task ACommand_StopsAtTheSessionsTimeLimit()
+    {
+        await using var environment = await OpenAsync("node", commandTimeoutSeconds: 1);
+
+        foreach (Command command in new Command[]
+        {
+            new ExecuteCodeCommand { Code = "setTimeout(() => {}, 30000)" },
+            new ExecuteShellCommand { CommandName = "node", Args = ["-e", "setTimeout(() => {}, 30000)"] },
+        })
+        {
+            var result = await environment.ExecuteAsync(command, TestContext.Current.CancellationToken);
+            Assert.Equal((command.Type, false, "Execution timeout (1s)"), (command.Type, result.Success, result.Error));
+        }
+    }
+
     /// <summary>
     /// Deno's and Bun's shell commands used to be rewritten: <c>deno x</c> became <c>deno run x</c>,
     /// and Bun took the program's name for a script in the workspace.
@@ -204,12 +220,18 @@ public sealed class HostRuntimeCommandsTests : IDisposable
     private static IEnumerable<string> Paths(FileTreeNode node) =>
         (node.Children ?? []).SelectMany(child => Paths(child).Prepend(child.Path));
 
-    private async Task<IExecutionEnvironment> OpenAsync(string name, PermissionSettings? permissions = null)
+    private async Task<IExecutionEnvironment> OpenAsync(string name, PermissionSettings? permissions = null, int? commandTimeoutSeconds = null)
     {
         var runtime = Create(name);
         Assert.SkipUnless(await runtime.IsAvailableAsync(TestContext.Current.CancellationToken), $"The {name} toolchain is not installed.");
         return await runtime.CreateEnvironmentAsync(
-            new RuntimeConfig { Environment = runtime.Name, WorkspaceDirectory = _workspace, Permissions = permissions },
+            new RuntimeConfig
+            {
+                Environment = runtime.Name,
+                WorkspaceDirectory = _workspace,
+                Permissions = permissions,
+                ResourceLimits = new ResourceLimits { TimeoutSeconds = commandTimeoutSeconds },
+            },
             TestContext.Current.CancellationToken);
     }
 
