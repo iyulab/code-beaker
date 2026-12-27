@@ -47,6 +47,25 @@ jobs:
           --collect:"XPlat Code Coverage" \
           --results-directory ./TestResults
 
+    # The runner has neither, and without them the tests of the Deno and Bun runtimes skip themselves.
+    - name: Install Deno and Bun
+      env:
+        DENO_VERSION: 2.9.10
+        DENO_SHA256: 8ce63c0f2940d01c56d01c24669876398f2308ace98791f0648e882e09cb2b63
+        BUN_VERSION: 1.5.0
+        BUN_SHA256: a88270d43012c3dd0bf41f1977af753851c383b179c889ae1dba822c43533b8e
+      run: |
+        cd "$RUNNER_TEMP"
+        curl -fsSL --retry 3 -o deno.zip "https://github.com/denoland/deno/releases/download/v$DENO_VERSION/deno-x86_64-unknown-linux-gnu.zip"
+        curl -fsSL --retry 3 -o bun.zip "https://github.com/oven-sh/bun/releases/download/bun-v$BUN_VERSION/bun-linux-x64.zip"
+        printf '%s  %s\n' "$DENO_SHA256" deno.zip "$BUN_SHA256" bun.zip | sha256sum --check
+        mkdir runtimes
+        unzip -q -j deno.zip -d runtimes
+        unzip -q -j bun.zip -d runtimes
+        runtimes/deno --version
+        runtimes/bun --version
+        echo "$RUNNER_TEMP/runtimes" >> "$GITHUB_PATH"
+
     - name: Run runtime tests
       run: |
         dotnet test tests/CodeBeaker.Runtimes.Tests/ \
