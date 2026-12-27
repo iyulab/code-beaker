@@ -60,7 +60,7 @@ public sealed class DocumentedPathTests
             .Where(path => Path.GetFileName(path) != "CHANGELOG.md");
         var docs = Directory.EnumerateFiles(Path.Combine(root, "docs"), "*.md", SearchOption.TopDirectoryOnly);
 
-        // docs-site/docs is generated from these at build time and not committed, so it is
+        // docs-site/content is generated from these at build time and not committed, so it is
         // covered through its sources and absent from a fresh clone.
         return rootDocuments.Concat(docs);
     }

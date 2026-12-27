@@ -1,6 +1,6 @@
 # The documentation site is built on every change that could break it, and published
 # only from `main`. Those used to be the same event: the build ran on push to `main`
-# alone, so `onBrokenLinks: throw` — the gate that stops a broken site from being
+# alone, so its link check — the gate that stops a broken site from being
 # published — only ever fired *after* a change was merged, where the failure means the
 # published site quietly stops updating. Dependabot watches this site's npm
 # dependencies, so its bumps arrived as pull requests nothing built at all.
@@ -67,12 +67,8 @@ jobs:
           cd docs-site
           npm ci
 
-      - name: Sync documentation
-        run: |
-          cd docs-site
-          node scripts/sync-docs.js
-
-      - name: Build Docusaurus site
+      # Reports broken links and images and stops before anything is written.
+      - name: Build the site
         run: |
           cd docs-site
           npm run build

@@ -87,11 +87,9 @@ data/
 # BenchmarkDotNet
 BenchmarkDotNet.Artifacts/
 
-# Docusaurus
+# Documentation site
 docs-site/node_modules/
+docs-site/content/
 docs-site/build/
-docs-site/.docusaurus/
-docs-site/docs/
-docs-site/.cache-loader
 
 claudedocs/

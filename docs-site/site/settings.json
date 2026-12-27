@@ -1,0 +1,16 @@
+{
+  "$schema": "https://iyulab.github.io/canopy-page/settings.schema.json",
+  "title": "CodeBeaker",
+  "description": "Sandboxed code execution for .NET, over Docker, Deno, Bun, Node.js and Python runtimes.",
+  "icon": "logo.svg",
+  "logo": "logo.svg",
+  "home": { "url": "https://github.com/iyulab/code-beaker", "label": "GitHub" },
+  "siteUrl": "https://iyulab.github.io/code-beaker",
+  "sections": [
+    {
+      "path": "docs",
+      "label": "Documentation",
+      "items": ["docs/intro", "docs/usage", "docs/architecture", "docs/api/overview"]
+    }
+  ]
+}

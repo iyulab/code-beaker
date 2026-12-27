@@ -24,7 +24,7 @@
 
 ## 문서 사이트
 
-`docs-site/`는 [Docusaurus](https://docusaurus.io/) 소스이며, `docs/`의 내용을 정적 사이트로 빌드해 GitHub Pages에 배포한다(`.github/workflows/docs-deploy.yml`). 사이트에서만 보이는 페이지를 이 인덱스에서 소스 경로로 링크하지 않는다 — 그 경로는 빌드 산출물이라 리포에 존재하지 않기 때문이다.
+`docs-site/`는 [canopy-page](https://github.com/iyulab/canopy-page) 소스이며, `docs/`의 내용을 정적 사이트로 빌드해 GitHub Pages에 배포한다(`.github/workflows/docs-deploy.yml`). 사이트에서만 보이는 페이지를 이 인덱스에서 소스 경로로 링크하지 않는다 — 그 경로는 빌드 산출물이라 리포에 존재하지 않기 때문이다.
 
 ## 보관 문서
 

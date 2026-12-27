@@ -306,7 +306,7 @@ GET /health/live     # Liveness
 ```
 
 **Documentation Site**
-- Docusaurus-powered documentation
+- The documents of this repository, at <https://iyulab.github.io/code-beaker/>
 - API reference
 - Architecture guides
 - Production deployment guide
@@ -503,7 +503,7 @@ dotnet test
 dotnet test --filter "FullyQualifiedName~Security"
 
 # Build documentation site
-cd docs-site && npm start
+cd docs-site && npm ci && npm start
 ```
 
 ## 로드맵
