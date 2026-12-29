@@ -74,7 +74,6 @@ public sealed class RedisContainerFixture : IAsyncLifetime
                         FromImage = Image[..separator],
                         Tag = Image[(separator + 1)..]
                     },
-                    authConfig: null,
                     new Progress<JSONMessage>());
 
                 if (!await ImageExistsAsync())

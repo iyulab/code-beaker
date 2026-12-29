@@ -30,7 +30,6 @@ internal static class DockerImages
         {
             await docker.Images.CreateImageAsync(
                 parameters,
-                authConfig: null,
                 progress: new PullErrors(message => reason = message),
                 cancellationToken);
         }
